@@ -401,6 +401,7 @@
           <div><label>العملة</label><select id="milkCur"><option value="SYP">ليرة سورية (SYP)</option><option value="USD">دولار (USD)</option></select></div>
           <div><label>طريقة الدفع</label><select id="milkPay"><option value="credit">على الحساب (ذمة)</option><option value="cash">نقدي فوري</option></select></div>
         </div>
+        <div class="form-group"><label>التاريخ</label><input id="milkDate" type="date" class="date-input" /></div>
         <div class="form-group">
           <label>ملاحظة (مثلاً: إضافة بودرة لتعزيز الدسم آخر الموسم)</label>
           <input id="milkNote" placeholder="اختياري" />
@@ -431,6 +432,7 @@
           </div>
           <div><label>سعة فارغ الزبون / ملاحظة</label><input id="prodNote" placeholder="مثلاً: 3 كغ" /></div>
         </div>
+        <div class="form-group"><label>التاريخ</label><input id="prodDate" type="date" class="date-input" /></div>
         <button class="btn btn-primary" onclick="addProduction()">إضافة للإنتاج والبراد</button>
       </div>
       <div class="card">
@@ -450,6 +452,7 @@
           <label>السبب</label>
           <select id="starterReason"><option value="تخثير">خصم للتخثير</option><option value="تالف">تالف معمل</option></select>
         </div>
+        <div class="form-group"><label>التاريخ</label><input id="starterDate" type="date" class="date-input" /></div>
         <button class="btn btn-outline" style="width:100%;" onclick="deductFromFridge()">خصم من البراد</button>
       </div>
       <div class="card">
@@ -473,6 +476,7 @@
           <div><label>العملة</label><select id="dirCur"><option value="SYP">ليرة سورية (SYP)</option><option value="USD">دولار (USD)</option></select></div>
           <div><label>الدفع</label><select id="dirPay"><option value="cash">نقدي</option><option value="credit">آجل (ذمة)</option></select></div>
         </div>
+        <div class="form-group"><label>التاريخ</label><input id="dirDate" type="date" class="date-input" /></div>
         <button class="btn btn-primary" onclick="addDirectSale()">تسجيل مبيع من المعمل</button>
       </div>
     </div>
@@ -506,6 +510,7 @@
           <div><label>المنتج</label><select id="loadMat"></select></div>
           <div><label>الكمية</label><input id="loadQty" type="number" step="0.1" placeholder="0" /></div>
         </div>
+        <div class="form-group"><label>التاريخ</label><input id="loadDate" type="date" class="date-input" /></div>
         <button class="btn btn-primary" onclick="loadToCar()">تحميل للسيارة</button>
       </div>
       <div class="card">
@@ -513,7 +518,7 @@
         <div id="carInvList"></div>
       </div>
       <div class="card">
-        <div class="card-head"><div class="card-title">سجل تحميلات اليوم (تعديل / حذف)</div></div>
+        <div class="card-head"><div class="card-title">سجل تحميلات السيارة (تعديل / حذف)</div></div>
         <div id="carLoadsList"></div>
       </div>
     </div>
@@ -550,10 +555,11 @@
           <label>طريقة الدفع</label>
           <select id="distPay"><option value="cash">نقدي (يدخل صندوق السيارة)</option><option value="credit">آجل (ذمة على الزبون/الدكان)</option></select>
         </div>
+        <div class="form-group"><label>التاريخ</label><input id="distDate" type="date" class="date-input" /></div>
         <button class="btn btn-primary" onclick="recordDistribution()">تسجيل التوزيع</button>
       </div>
       <div class="card">
-        <div class="card-head"><div class="card-title">توزيعات اليوم لهذه السيارة</div></div>
+        <div class="card-head"><div class="card-title">سجل توزيعات هذه السيارة</div></div>
         <div id="carDistList"></div>
       </div>
     </div>
@@ -608,7 +614,9 @@
           <div><label>دفعة مستلمة من الدكان</label><input id="shopPayAmt" type="number" placeholder="المبلغ" /></div>
           <div><label>العملة</label><select id="shopPayCur"><option value="SYP">ليرة سورية</option><option value="USD">دولار</option></select></div>
         </div>
+        <div class="form-group"><label>التاريخ</label><input id="shopPayDate" type="date" class="date-input" /></div>
         <button class="btn btn-primary" onclick="addShopPayment()">تسجيل قبض دفعة من الدكان</button>
+        <div id="shopPayList" style="margin-top:10px;"></div>
       </div>
 
       <div class="card">
@@ -621,6 +629,7 @@
           <div><label>العملة</label><select id="broCur"><option value="SYP">ليرة سورية</option><option value="USD">دولار</option></select></div>
           <div><label>المصدر</label><select id="broSrc"><option value="shop">من أرباح الدكان (يخصم من ذمة الدكان)</option><option value="factory">من صندوق المعمل</option></select></div>
         </div>
+        <div class="form-group"><label>التاريخ</label><input id="broDate" type="date" class="date-input" /></div>
         <button class="btn btn-gold" style="width:100%;" onclick="addBroWithdrawal()">تسجيل سحب مصروف</button>
         <div id="broWithdrawList" style="margin-top:10px;"></div>
       </div>
@@ -638,8 +647,9 @@
         </div>
         <div class="form-row">
           <div><label>العملة</label><select id="supPayCur"><option value="SYP">ليرة سورية</option><option value="USD">دولار</option></select></div>
-          <div style="display:flex;align-items:flex-end;"><button class="btn btn-primary" onclick="paySupplier()">تسديد دفعة</button></div>
+          <div><label>التاريخ</label><input id="supPayDate" type="date" class="date-input" /></div>
         </div>
+        <button class="btn btn-primary" onclick="paySupplier()">تسديد دفعة</button>
         <div id="suppliersLedger" style="margin-top:10px;"></div>
       </div>
     </div>
@@ -653,8 +663,9 @@
         </div>
         <div class="form-row">
           <div><label>العملة</label><select id="custPayCur"><option value="SYP">ليرة سورية</option><option value="USD">دولار</option></select></div>
-          <div style="display:flex;align-items:flex-end;"><button class="btn btn-primary" onclick="receiveCustomer()">قبض دفعة</button></div>
+          <div><label>التاريخ</label><input id="custPayDate" type="date" class="date-input" /></div>
         </div>
+        <button class="btn btn-primary" onclick="receiveCustomer()">قبض دفعة</button>
         <div id="customersLedger" style="margin-top:10px;"></div>
       </div>
     </div>
@@ -686,6 +697,7 @@
           <div><label>المبلغ</label><input id="expAmt" type="number" placeholder="0" /></div>
           <div><label>العملة</label><select id="expCur"><option value="SYP">ليرة سورية</option><option value="USD">دولار</option></select></div>
         </div>
+        <div class="form-group"><label>التاريخ</label><input id="expDate" type="date" class="date-input" /></div>
         <button class="btn btn-primary" onclick="addExpense()">حفظ المصروف</button>
       </div>
       <div class="card">
@@ -1034,7 +1046,8 @@ function addMilkIntake() {
   const note = document.getElementById('milkNote').value.trim();
   if (!qty || qty <= 0) return toast('أدخل الكمية بشكل صحيح');
   const total = qty * price;
-  DB.milkIntakes.unshift({ id: Date.now(), date: todayStr(), matId, supplier, qty, price, total, cur, pay, note });
+  const date = document.getElementById('milkDate').value || todayStr();
+  DB.milkIntakes.unshift({ id: Date.now(), date, matId, supplier, qty, price, total, cur, pay, note });
   DB.lastPrices['sup|' + supplier + '|' + matId] = price;
   saveDB();
   document.getElementById('milkQty').value = '';
@@ -1049,7 +1062,8 @@ function addProduction() {
   const creamDest = document.getElementById('creamDest').value;
   const note = document.getElementById('prodNote').value.trim();
   if (!qty || qty <= 0) return toast('أدخل الكمية');
-  DB.productions.unshift({ id: Date.now(), date: todayStr(), prodId, qty, creamDest, note });
+  const date = document.getElementById('prodDate').value || todayStr();
+  DB.productions.unshift({ id: Date.now(), date, prodId, qty, creamDest, note });
   if (creamDest !== 'ghee') {
     DB.fridge[prodId] = (DB.fridge[prodId] || 0) + qty;
   }
@@ -1066,7 +1080,8 @@ function deductFromFridge() {
   const reason = document.getElementById('starterReason').value;
   if (!qty || qty <= 0) return toast('أدخل الكمية');
   DB.fridge[prodId] = Math.max(0, (DB.fridge[prodId] || 0) - qty);
-  DB.productions.unshift({ id: Date.now(), date: todayStr(), prodId, qty: -qty, creamDest: 'none', note: reason });
+  const date = document.getElementById('starterDate').value || todayStr();
+  DB.productions.unshift({ id: Date.now(), date, prodId, qty: -qty, creamDest: 'none', note: reason });
   saveDB();
   document.getElementById('starterQty').value = '';
   toast('تم الخصم من براد المعمل');
@@ -1083,7 +1098,7 @@ function addDirectSale() {
   if (!qty || qty <= 0) return toast('أدخل الكمية');
   DB.fridge[prodId] = Math.max(0, (DB.fridge[prodId] || 0) - qty);
   DB.sales.unshift({
-    id: Date.now(), date: todayStr(), source: 'factory', channel: 'direct_factory',
+    id: Date.now(), date: document.getElementById('dirDate').value || todayStr(), source: 'factory', channel: 'direct_factory',
     customer, prodId, qty, price, total: qty * price, cur, pay
   });
   DB.lastPrices['cust|' + customer + '|' + prodId] = price;
@@ -1101,7 +1116,8 @@ function loadToCar() {
   if (!qty || qty <= 0) return toast('أدخل الكمية');
   DB.fridge[prodId] = Math.max(0, (DB.fridge[prodId] || 0) - qty);
   DB.cars[car][prodId] = (DB.cars[car][prodId] || 0) + qty;
-  DB.carLoads.unshift({ id: Date.now(), date: todayStr(), car, prodId, qty });
+  const date = document.getElementById('loadDate').value || todayStr();
+  DB.carLoads.unshift({ id: Date.now(), date, car, prodId, qty });
   saveDB();
   document.getElementById('loadQty').value = '';
   toast('تم التحميل إلى السيارة');
@@ -1206,11 +1222,14 @@ function recordDistribution() {
   DB.cars[car][prodId] = Math.max(0, (DB.cars[car][prodId] || 0) - qty);
   if (channel === 'return_fridge') {
     DB.fridge[prodId] = (DB.fridge[prodId] || 0) + qty;
-    DB.sales.unshift({ id: Date.now(), date: todayStr(), source: car, channel, customer, prodId, qty, price: 0, total: 0, cur: 'SYP', pay: 'none' });
+    const date = document.getElementById('distDate').value || todayStr();
+    DB.sales.unshift({ id: Date.now(), date, source: car, channel, customer, prodId, qty, price: 0, total: 0, cur: 'SYP', pay: 'none' });
   } else if (channel === 'damaged') {
-    DB.sales.unshift({ id: Date.now(), date: todayStr(), source: car, channel, customer, prodId, qty, price: 0, total: 0, cur: 'SYP', pay: 'none' });
+    const date = document.getElementById('distDate').value || todayStr();
+    DB.sales.unshift({ id: Date.now(), date, source: car, channel, customer, prodId, qty, price: 0, total: 0, cur: 'SYP', pay: 'none' });
   } else {
-    DB.sales.unshift({ id: Date.now(), date: todayStr(), source: car, channel, customer, prodId, qty, price, total: qty * price, cur, pay });
+    const date = document.getElementById('distDate').value || todayStr();
+    DB.sales.unshift({ id: Date.now(), date, source: car, channel, customer, prodId, qty, price, total: qty * price, cur, pay });
     DB.lastPrices['cust|' + customer + '|' + prodId] = price;
   }
   saveDB();
@@ -1250,7 +1269,8 @@ function addShopPayment() {
   const amount = parseFloat(document.getElementById('shopPayAmt').value);
   const cur = document.getElementById('shopPayCur').value;
   if (!amount || amount <= 0) return toast('أدخل المبلغ');
-  DB.payments.unshift({ id: Date.now(), date: todayStr(), type: 'shop', party: DB.settings.shopManager, amount, cur });
+  const date = document.getElementById('shopPayDate').value || todayStr();
+  DB.payments.unshift({ id: Date.now(), date, type: 'shop', party: DB.settings.shopManager, amount, cur });
   saveDB();
   document.getElementById('shopPayAmt').value = '';
   toast('تم تسجيل قبض الدفعة من الدكان');
@@ -1262,9 +1282,10 @@ function addBroWithdrawal() {
   const cur = document.getElementById('broCur').value;
   const src = document.getElementById('broSrc').value;
   if (!amount || amount <= 0) return toast('أدخل المبلغ');
-  DB.withdrawals.unshift({ id: Date.now(), date: todayStr(), broIdx, amount, cur, src });
+  const date = document.getElementById('broDate').value || todayStr();
+  DB.withdrawals.unshift({ id: Date.now(), date, broIdx, amount, cur, src });
   if (src === 'shop') {
-    DB.payments.unshift({ id: Date.now() + 1, date: todayStr(), type: 'shop', party: DB.settings.shopManager, amount, cur, note: 'سحب ' + DB.settings.brothers[broIdx] });
+    DB.payments.unshift({ id: Date.now() + 1, date, type: 'shop', party: DB.settings.shopManager, amount, cur, note: 'سحب ' + DB.settings.brothers[broIdx] });
   }
   saveDB();
   document.getElementById('broAmt').value = '';
@@ -1276,7 +1297,8 @@ function paySupplier() {
   const amount = parseFloat(document.getElementById('supPayAmt').value);
   const cur = document.getElementById('supPayCur').value;
   if (!party || !amount || amount <= 0) return toast('أكمل البيانات');
-  DB.payments.unshift({ id: Date.now(), date: todayStr(), type: 'supplier', party, amount, cur });
+  const date = document.getElementById('supPayDate').value || todayStr();
+  DB.payments.unshift({ id: Date.now(), date, type: 'supplier', party, amount, cur });
   saveDB();
   document.getElementById('supPayAmt').value = '';
   toast('تم تسجيل دفعة للحلّاب');
@@ -1287,7 +1309,8 @@ function receiveCustomer() {
   const amount = parseFloat(document.getElementById('custPayAmt').value);
   const cur = document.getElementById('custPayCur').value;
   if (!party || !amount || amount <= 0) return toast('أكمل البيانات');
-  DB.payments.unshift({ id: Date.now(), date: todayStr(), type: 'customer', party, amount, cur });
+  const date = document.getElementById('custPayDate').value || todayStr();
+  DB.payments.unshift({ id: Date.now(), date, type: 'customer', party, amount, cur });
   saveDB();
   document.getElementById('custPayAmt').value = '';
   toast('تم قبض دفعة من الزبون');
@@ -1301,7 +1324,8 @@ function addExpense() {
   const amount = parseFloat(document.getElementById('expAmt').value);
   const cur = document.getElementById('expCur').value;
   if (!amount || amount <= 0) return toast('أدخل المبلغ');
-  DB.expenses.unshift({ id: Date.now(), date: todayStr(), cat, desc, amount, cur });
+  const date = document.getElementById('expDate').value || todayStr();
+  DB.expenses.unshift({ id: Date.now(), date, cat, desc, amount, cur });
   saveDB();
   document.getElementById('expDesc').value = '';
   document.getElementById('expAmt').value = '';
@@ -1643,10 +1667,10 @@ function renderAll() {
       </div>
     </div>`).join('') || '<div class="item-sub">لا توجد حمولة حالياً بالسيارة</div>';
 
-  const todayLoads = DB.carLoads.filter(l => l.date === t && l.car === car);
-  document.getElementById('carLoadsList').innerHTML = todayLoads.map(l => `
+  const recentLoads = DB.carLoads.filter(l => l.car === car).slice(0, 12);
+  document.getElementById('carLoadsList').innerHTML = recentLoads.map(l => `
     <div class="list-item">
-      <div class="item-main"><div class="item-title">${getProd(l.prodId).name}</div><div class="item-sub num">حمولة: <b>${fmt(l.qty)}</b> ${getProd(l.prodId).unit}</div></div>
+      <div class="item-main"><div class="item-title">${getProd(l.prodId).name}</div><div class="item-sub num">${l.date} • حمولة: <b>${fmt(l.qty)}</b> ${getProd(l.prodId).unit}</div></div>
       <div style="display:flex;gap:4px;">
         <button class="btn btn-outline btn-sm" onclick="editCarLoad(${l.id})">تعديل</button>
         <button class="btn btn-danger btn-sm" onclick="deleteCarLoad(${l.id})">حذف</button>
@@ -1654,14 +1678,21 @@ function renderAll() {
     </div>`).join('') || '<div class="item-sub">لا توجد تحميلات مسجلة اليوم</div>';
 
   const carSalesToday = DB.sales.filter(s => s.date === t && s.source === car);
-  document.getElementById('carDistList').innerHTML = carSalesToday.map(s => `
-    <div class="list-item"><div class="item-main"><div class="item-title">${s.customer} • ${getProd(s.prodId).name}</div><div class="item-sub">${s.channel} • ${s.pay === 'cash' ? 'نقدي' : 'آجل'}</div></div>
+  const carSalesRecent = DB.sales.filter(s => s.source === car).slice(0, 12);
+  document.getElementById('carDistList').innerHTML = carSalesRecent.map(s => `
+    <div class="list-item"><div class="item-main"><div class="item-title">${s.customer} • ${getProd(s.prodId).name}</div><div class="item-sub num">${s.date} • ${s.channel} • ${s.pay === 'cash' ? 'نقدي' : 'آجل'}</div></div>
     <div class="item-end num"><b>${fmt(s.qty)}</b><br><span style="font-size:11px;">${fmt(s.total)} ${s.cur}</span></div></div>`).join('') || '<div class="item-sub">لا توجد توزيعات اليوم</div>';
 
   const expSYP = carSalesToday.filter(s => s.pay === 'cash' && s.cur === 'SYP').reduce((a, b) => a + b.total, 0);
   const expUSD = carSalesToday.filter(s => s.pay === 'cash' && s.cur === 'USD').reduce((a, b) => a + b.total, 0);
   document.getElementById('settleExpSYP').textContent = fmt(expSYP);
   document.getElementById('settleExpUSD').textContent = fmt(expUSD);
+
+  // Shop recent payments with dates
+  const shopPays = DB.payments.filter(p => p.type === 'shop').slice(0, 8);
+  document.getElementById('shopPayList').innerHTML = shopPays.map(p => `
+    <div class="list-item"><div class="item-main"><div class="item-title">${p.note || 'دفعة من الدكان'}</div><div class="item-sub num">${p.date}</div></div>
+    <div class="item-end num" style="color:var(--primary);"><b>${fmt(p.amount)} ${p.cur}</b></div></div>`).join('');
 
   // Withdrawals & Ledgers
   document.getElementById('broWithdrawList').innerHTML = DB.withdrawals.slice(0, 8).map(w => `
@@ -1711,6 +1742,7 @@ if ('serviceWorker' in navigator) {
 }
 
 // Init
+document.querySelectorAll('.date-input').forEach(el => { if (!el.value) el.value = todayStr(); });
 applyTheme();
 initPin();
 try { history.replaceState({ tab: 'home' }, '', '#home'); } catch (e) {}

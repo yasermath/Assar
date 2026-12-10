@@ -512,6 +512,10 @@
         <div class="card-head"><div class="card-title">الحمولة الحالية بالسيارة</div></div>
         <div id="carInvList"></div>
       </div>
+      <div class="card">
+        <div class="card-head"><div class="card-title">سجل تحميلات اليوم (تعديل / حذف)</div></div>
+        <div id="carLoadsList"></div>
+      </div>
     </div>
 
     <div id="sub-cars-dist" class="hidden">
@@ -1104,6 +1108,61 @@ function loadToCar() {
   renderAll();
 }
 
+function editCarInv(prodId) {
+  const car = document.getElementById('activeCar').value;
+  const oldQty = DB.cars[car][prodId] || 0;
+  const val = prompt(`تعديل كمية "${getProd(prodId).name}" في السيارة:\n(الكمية الحالية: ${oldQty})`, oldQty);
+  if (val === null) return;
+  const newQty = parseFloat(val);
+  if (isNaN(newQty) || newQty < 0) return toast('أدخل رقماً صحيحاً');
+  const diff = newQty - oldQty;
+  DB.cars[car][prodId] = newQty;
+  DB.fridge[prodId] = Math.max(0, (DB.fridge[prodId] || 0) - diff);
+  saveDB();
+  toast('تم تعديل الحمولة وتحديث البراد');
+  renderAll();
+}
+
+function removeCarInv(prodId) {
+  const car = document.getElementById('activeCar').value;
+  const oldQty = DB.cars[car][prodId] || 0;
+  if (!confirm(`إرجاع كامل كمية "${getProd(prodId).name}" (${oldQty}) إلى براد المعمل؟`)) return;
+  DB.cars[car][prodId] = 0;
+  DB.fridge[prodId] = (DB.fridge[prodId] || 0) + oldQty;
+  saveDB();
+  toast('تم إرجاع الكمية للبراد');
+  renderAll();
+}
+
+function editCarLoad(loadId) {
+  const item = DB.carLoads.find(l => l.id === loadId);
+  if (!item) return;
+  const val = prompt(`تعديل كمية التحميل لـ "${getProd(item.prodId).name}":`, item.qty);
+  if (val === null) return;
+  const newQty = parseFloat(val);
+  if (isNaN(newQty) || newQty <= 0) return toast('أدخل كمية صحيحة أكبر من صفر');
+  const diff = newQty - item.qty;
+  item.qty = newQty;
+  DB.cars[item.car][item.prodId] = Math.max(0, (DB.cars[item.car][item.prodId] || 0) + diff);
+  DB.fridge[item.prodId] = Math.max(0, (DB.fridge[item.prodId] || 0) - diff);
+  saveDB();
+  toast('تم تعديل حركة التحميل');
+  renderAll();
+}
+
+function deleteCarLoad(loadId) {
+  const idx = DB.carLoads.findIndex(l => l.id === loadId);
+  if (idx === -1) return;
+  const item = DB.carLoads[idx];
+  if (!confirm(`حذف تحميل "${getProd(item.prodId).name}" (${item.qty}) وإرجاعه للبراد؟`)) return;
+  DB.cars[item.car][item.prodId] = Math.max(0, (DB.cars[item.car][item.prodId] || 0) - item.qty);
+  DB.fridge[item.prodId] = (DB.fridge[item.prodId] || 0) + item.qty;
+  DB.carLoads.splice(idx, 1);
+  saveDB();
+  toast('تم حذف التحميل وإرجاع الكمية للبراد');
+  renderAll();
+}
+
 function repeatYesterdayLoad() {
   const car = document.getElementById('activeCar').value;
   const prev = DB.carLoads.filter(l => l.car === car && l.date !== todayStr());
@@ -1576,7 +1635,23 @@ function renderAll() {
   // Car lists
   const car = document.getElementById('activeCar').value;
   document.getElementById('carInvList').innerHTML = Object.entries(DB.cars[car]).filter(([,q]) => q > 0).map(([id, q]) => `
-    <div class="list-item"><div class="item-main"><div class="item-title">${getProd(id).name}</div></div><div class="item-end num"><b>${fmt(q)}</b> ${getProd(id).unit}</div></div>`).join('') || '<div class="item-sub">لا توجد حمولة حالياً بالسيارة</div>';
+    <div class="list-item">
+      <div class="item-main"><div class="item-title">${getProd(id).name}</div><div class="item-sub num">الكمية: <b>${fmt(q)}</b> ${getProd(id).unit}</div></div>
+      <div style="display:flex;gap:4px;">
+        <button class="btn btn-outline btn-sm" onclick="editCarInv('${id}')">تعديل</button>
+        <button class="btn btn-danger btn-sm" onclick="removeCarInv('${id}')">إرجاع</button>
+      </div>
+    </div>`).join('') || '<div class="item-sub">لا توجد حمولة حالياً بالسيارة</div>';
+
+  const todayLoads = DB.carLoads.filter(l => l.date === t && l.car === car);
+  document.getElementById('carLoadsList').innerHTML = todayLoads.map(l => `
+    <div class="list-item">
+      <div class="item-main"><div class="item-title">${getProd(l.prodId).name}</div><div class="item-sub num">حمولة: <b>${fmt(l.qty)}</b> ${getProd(l.prodId).unit}</div></div>
+      <div style="display:flex;gap:4px;">
+        <button class="btn btn-outline btn-sm" onclick="editCarLoad(${l.id})">تعديل</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteCarLoad(${l.id})">حذف</button>
+      </div>
+    </div>`).join('') || '<div class="item-sub">لا توجد تحميلات مسجلة اليوم</div>';
 
   const carSalesToday = DB.sales.filter(s => s.date === t && s.source === car);
   document.getElementById('carDistList').innerHTML = carSalesToday.map(s => `

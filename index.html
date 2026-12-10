@@ -380,7 +380,7 @@
   <section id="sec-factory" class="section">
     <div class="subtabs">
       <button class="subtab active" onclick="switchSub('factory','milk',this)">استلام الحليب</button>
-      <button class="subtab" onclick="switchSub('factory','prod',this)">التصنيع والكريمة</button>
+      <button class="subtab" onclick="switchSub('factory','prod',this)">التصنيع</button>
       <button class="subtab" onclick="switchSub('factory','fridge',this)">البراد والتخثير</button>
       <button class="subtab" onclick="switchSub('factory','direct',this)">مبيع المعمل</button>
     </div>
@@ -418,8 +418,12 @@
       <div class="card">
         <div class="card-head"><div class="card-title">تسجيل إنتاج جديد (يضاف لبراد المعمل)</div></div>
         <div class="form-row">
-          <div><label>المنتج المصنّع</label><select id="prodMat"></select></div>
+          <div><label>المنتج المصنّع</label><select id="prodMat" onchange="autoFillProdPrice()"></select></div>
           <div><label>الكمية (عدد / كغ)</label><input id="prodQty" type="number" step="0.1" placeholder="0" /></div>
+        </div>
+        <div class="form-row">
+          <div><label>سعر المنتج اليوم</label><input id="prodPrice" type="number" step="0.01" placeholder="0" /></div>
+          <div><label>العملة</label><select id="prodCur"><option value="SYP">ليرة سورية (SYP)</option><option value="USD">دولار (USD)</option></select></div>
         </div>
         <div class="form-row">
           <div><label>وجهة الكريمة (عند اختيار كريمة)</label>
@@ -1028,11 +1032,26 @@ function autoFillSupplierPrice() {
   const k = 'sup|' + s + '|' + m;
   if (DB.lastPrices[k]) document.getElementById('milkPrice').value = DB.lastPrices[k];
 }
+function autoFillProdPrice() {
+  const m = document.getElementById('prodMat').value;
+  const k = 'prod|' + m;
+  if (DB.lastPrices[k]) {
+    document.getElementById('prodPrice').value = DB.lastPrices[k].price ?? DB.lastPrices[k];
+    if (DB.lastPrices[k].cur) document.getElementById('prodCur').value = DB.lastPrices[k].cur;
+  } else {
+    document.getElementById('prodPrice').value = '';
+  }
+}
 function autoFillCustPrice(custId, matId, priceId) {
   const c = document.getElementById(custId).value.trim();
   const m = document.getElementById(matId).value;
   const k = 'cust|' + c + '|' + m;
-  if (DB.lastPrices[k]) document.getElementById(priceId).value = DB.lastPrices[k];
+  if (DB.lastPrices[k]) {
+    document.getElementById(priceId).value = DB.lastPrices[k];
+  } else if (DB.lastPrices['prod|' + m]) {
+    const pObj = DB.lastPrices['prod|' + m];
+    document.getElementById(priceId).value = pObj.price ?? pObj;
+  }
 }
 
 /* Factory Actions */
@@ -1059,18 +1078,24 @@ function addMilkIntake() {
 function addProduction() {
   const prodId = document.getElementById('prodMat').value;
   const qty = parseFloat(document.getElementById('prodQty').value);
+  const price = parseFloat(document.getElementById('prodPrice').value) || 0;
+  const cur = document.getElementById('prodCur').value;
   const creamDest = document.getElementById('creamDest').value;
   const note = document.getElementById('prodNote').value.trim();
   if (!qty || qty <= 0) return toast('أدخل الكمية');
   const date = document.getElementById('prodDate').value || todayStr();
-  DB.productions.unshift({ id: Date.now(), date, prodId, qty, creamDest, note });
+  const total = qty * price;
+  DB.productions.unshift({ id: Date.now(), date, prodId, qty, price, cur, total, creamDest, note });
+  if (price > 0) {
+    DB.lastPrices['prod|' + prodId] = { price, cur };
+  }
   if (creamDest !== 'ghee') {
     DB.fridge[prodId] = (DB.fridge[prodId] || 0) + qty;
   }
   saveDB();
   document.getElementById('prodQty').value = '';
   document.getElementById('prodNote').value = '';
-  toast('تمت إضافة الإنتاج للبراد');
+  toast('تمت إضافة الإنتاج بالسعر اليومي للبراد');
   renderAll();
 }
 
@@ -1649,9 +1674,9 @@ function renderAll() {
     <div class="list-item"><div class="item-main"><div class="item-title">${m.supplier} • ${getRaw(m.matId).name}</div><div class="item-sub">${m.date} • ${m.pay === 'cash' ? 'نقدي' : 'آجل'} ${m.note ? '• ' + m.note : ''}</div></div>
     <div class="item-end num"><b>${fmt(m.qty)} كغ</b><br><span style="font-size:11px;color:var(--muted);">${fmt(m.total)} ${m.cur}</span></div></div>`).join('') || '<div class="item-sub">لا توجد توريدات بعد</div>';
 
-  document.getElementById('prodList').innerHTML = DB.productions.slice(0, 10).map(p => `
-    <div class="list-item"><div class="item-main"><div class="item-title">${getProd(p.prodId).name}</div><div class="item-sub">${p.date} ${p.note ? '• ' + p.note : ''}</div></div>
-    <div class="item-end num"><b>${fmt(p.qty)}</b> ${getProd(p.prodId).unit}</div></div>`).join('') || '<div class="item-sub">لا يوجد إنتاج مسجل بعد</div>';
+  document.getElementById('prodList').innerHTML = DB.productions.slice(0, 12).map(p => `
+    <div class="list-item"><div class="item-main"><div class="item-title">${getProd(p.prodId).name}</div><div class="item-sub num">${p.date}${p.price ? ' • السعر: ' + fmt(p.price) + ' ' + (p.cur || 'SYP') : ''}${p.note ? ' • ' + p.note : ''}</div></div>
+    <div class="item-end num"><b>${fmt(p.qty)}</b> ${getProd(p.prodId).unit}${p.total ? '<br><span style="font-size:11px;color:var(--primary);">' + fmt(p.total) + ' ' + (p.cur || 'SYP') + '</span>' : ''}</div></div>`).join('') || '<div class="item-sub">لا يوجد إنتاج مسجل بعد</div>';
 
   document.getElementById('fridgeInvList').innerHTML = Object.entries(DB.fridge).filter(([,q]) => q > 0).map(([id, q]) => `
     <div class="list-item"><div class="item-main"><div class="item-title">${getProd(id).name}</div></div><div class="item-end num"><b>${fmt(q)}</b> ${getProd(id).unit}</div></div>`).join('') || '<div class="item-sub">البراد فارغ حالياً</div>';

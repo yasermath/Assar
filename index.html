@@ -374,6 +374,24 @@
         </div>
       </div>
     </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title">أرصدة الصناديق (المعمل والدكان)</div>
+      </div>
+      <div class="grid-2">
+        <div class="kpi">
+          <div class="kpi-label">صندوق المعمل (ل.س / $)</div>
+          <div class="kpi-val num" style="color:var(--primary);font-size:14px;" id="kpiFacBoxSYP">0 ل.س</div>
+          <div class="kpi-sub num" id="kpiFacBoxUSD">0 $</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">صندوق الدكان (مقبوضات)</div>
+          <div class="kpi-val num" style="color:var(--gold);font-size:14px;" id="kpiShopBoxSYP">0 ل.س</div>
+          <div class="kpi-sub num" id="kpiShopBoxUSD">0 $</div>
+        </div>
+      </div>
+    </div>
   </section>
 
   <!-- 2. FACTORY -->
@@ -576,16 +594,21 @@
     <div id="sub-cars-settle" class="hidden">
       <div class="card">
         <div class="card-head">
-          <div class="card-title">تصفية وإقفال يومية السيارة</div>
+          <div class="card-title">المالية التفصيلية وتصفية السيارة</div>
           <button class="btn btn-outline btn-sm" onclick="shareCarSettleWA()">واتساب</button>
         </div>
+        <div class="form-group">
+          <label>تاريخ التصفية</label>
+          <input id="settleDate" type="date" class="date-input" onchange="renderAll()" />
+        </div>
+        <div id="carFinanceDetailsBox" style="margin-bottom:10px;"></div>
         <div class="grid-2" style="margin-bottom:10px;">
-          <div class="kpi">
-            <div class="kpi-label">الكاش المفترض (ل.س)</div>
+          <div class="kpi" style="border-color:var(--primary);background:var(--primary-light);">
+            <div class="kpi-label">صافي الكاش المفترض باليد (ل.س)</div>
             <div class="kpi-val num" style="color:var(--primary);" id="settleExpSYP">0</div>
           </div>
-          <div class="kpi">
-            <div class="kpi-label">الكاش المفترض ($)</div>
+          <div class="kpi" style="border-color:var(--usd);background:var(--usd-light);">
+            <div class="kpi-label">صافي الكاش المفترض باليد ($)</div>
             <div class="kpi-val num" style="color:var(--usd);" id="settleExpUSD">0</div>
           </div>
         </div>
@@ -597,6 +620,25 @@
           <div class="kpi-label">مطابقة الصندوق</div>
           <div class="kpi-val num" id="cashDiffVal">أدخل الكاش الفعلي للمطابقة</div>
         </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><div class="card-title">تسليم كاش السيارة إلى الصندوق</div></div>
+        <div class="form-row">
+          <div><label>المبلغ المسلّم</label><input id="handoverAmt" type="number" placeholder="0" /></div>
+          <div><label>العملة</label><select id="handoverCur"><option value="SYP">ليرة سورية</option><option value="USD">دولار</option></select></div>
+        </div>
+        <div class="form-row">
+          <div><label>الوجهة (إلى صندوق)</label>
+            <select id="handoverDest">
+              <option value="factory">صندوق المعمل</option>
+              <option value="shop">صندوق الدكان</option>
+            </select>
+          </div>
+          <div><label>التاريخ</label><input id="handoverDate" type="date" class="date-input" /></div>
+        </div>
+        <button class="btn btn-primary" onclick="recordCarHandover()">تسجيل تسليم الكاش للصندوق</button>
+        <div id="carHandoverList" style="margin-top:10px;"></div>
       </div>
     </div>
   </section>
@@ -672,17 +714,30 @@
 
     <div id="sub-shop-customers" class="hidden">
       <div class="card">
-        <div class="card-head"><div class="card-title">ذمم الزبائن والبرادات ومعامل القريشة (لنا)</div></div>
+        <div class="card-head"><div class="card-title">قبض دفعة من زبون وتوجيهها للصندوق</div></div>
         <div class="form-row">
           <div><label>اسم الزبون / البراد</label><input id="custPayName" list="customersList" placeholder="اختر الزبون" /></div>
-          <div><label>دفعة مقبوضة منه</label><input id="custPayAmt" type="number" placeholder="0" /></div>
+          <div><label>المبلغ المقبوض</label><input id="custPayAmt" type="number" placeholder="0" /></div>
         </div>
         <div class="form-row">
           <div><label>العملة</label><select id="custPayCur"><option value="SYP">ليرة سورية</option><option value="USD">دولار</option></select></div>
           <div><label>التاريخ</label><input id="custPayDate" type="date" class="date-input" /></div>
         </div>
-        <button class="btn btn-primary" onclick="receiveCustomer()">قبض دفعة</button>
-        <div id="customersLedger" style="margin-top:10px;"></div>
+        <div class="form-group">
+          <label>إضافة المبلغ إلى صندوق:</label>
+          <select id="custPayDest">
+            <option value="factory">صندوق المعمل</option>
+            <option value="shop">صندوق الدكان (يضاف لصندوق الدكان)</option>
+            <option value="car1">صندوق السيارة الكبيرة</option>
+            <option value="car2">صندوق السيارة الصغيرة</option>
+          </select>
+        </div>
+        <button class="btn btn-primary" onclick="receiveCustomer()">قبض دفعة وإضافتها للصندوق</button>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><div class="card-title">سجل ذمم الزبائن والدفعات (اضغط على أي زبون للتفاصيل)</div></div>
+        <div id="customersLedger"></div>
       </div>
     </div>
   </section>
@@ -882,6 +937,80 @@
     </div>
     <button id="settingsInstallBtn" class="btn btn-gold hidden" style="width:100%;margin-bottom:8px;" onclick="triggerInstall()">تثبيت التطبيق على الجوال</button>
     <button class="btn btn-danger" style="width:100%;" onclick="resetAllData()">مسح البيانات والبدء من الصفر</button>
+  </div>
+</div>
+
+<!-- Full Edit Record Modal -->
+<div id="editRecordModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('editRecordModal')">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="card-head">
+      <div class="card-title" id="editModalTitle">تعديل البطاقة</div>
+      <button class="btn btn-outline btn-sm" onclick="closeModal('editRecordModal')">إغلاق</button>
+    </div>
+    <input type="hidden" id="editRecType" />
+    <input type="hidden" id="editRecId" />
+
+    <div id="editPartyRow" class="form-group">
+      <label id="editPartyLabel">الزبون / الجهة</label>
+      <input id="editRecParty" list="customersList" />
+    </div>
+
+    <div id="editChannelRow" class="form-group hidden">
+      <label>قناة التوزيع</label>
+      <select id="editRecChannel">
+        <option value="qarisheh">معامل القريشة</option>
+        <option value="fridge_ext">البرادات</option>
+        <option value="shop">الدكان</option>
+        <option value="direct_car">مبيع مباشر من السيارة</option>
+        <option value="direct_factory">مبيع مباشر من المعمل</option>
+        <option value="return_fridge">إرجاع لبراد المعمل</option>
+        <option value="damaged">تالف / مكسور</option>
+      </select>
+    </div>
+
+    <div class="form-row">
+      <div><label>المادة / المنتج</label><select id="editRecMat"></select></div>
+      <div><label>الكمية</label><input id="editRecQty" type="number" step="0.1" /></div>
+    </div>
+
+    <div id="editPriceCurRow" class="form-row">
+      <div><label>السعر الإفرادي</label><input id="editRecPrice" type="number" step="0.01" /></div>
+      <div><label>العملة</label><select id="editRecCur"><option value="SYP">ليرة سورية (SYP)</option><option value="USD">دولار (USD)</option></select></div>
+    </div>
+
+    <div id="editPayDateRow" class="form-row">
+      <div id="editPayWrap">
+        <label>طريقة الدفع</label>
+        <select id="editRecPay">
+          <option value="cash">دفع فوري (نقدي)</option>
+          <option value="credit">آجل (على الحساب)</option>
+        </select>
+      </div>
+      <div><label>التاريخ</label><input id="editRecDate" type="date" /></div>
+    </div>
+
+    <div id="editNoteRow" class="form-group">
+      <label>ملاحظة</label>
+      <input id="editRecNote" placeholder="اختياري" />
+    </div>
+
+    <button class="btn btn-primary" onclick="saveEditedRecord()">حفظ التعديلات</button>
+  </div>
+</div>
+
+<!-- Customer Statement Modal -->
+<div id="custStatementModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('custStatementModal')">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="card-head">
+      <div class="card-title" id="custStmtTitle">كشف حساب الزبون</div>
+      <div style="display:flex;gap:6px;">
+        <button class="btn btn-outline btn-sm" onclick="shareCustStmtWA()">واتساب</button>
+        <button class="btn btn-outline btn-sm" onclick="closeModal('custStatementModal')">إغلاق</button>
+      </div>
+    </div>
+    <div id="custStmtBody"></div>
   </div>
 </div>
 
@@ -1112,28 +1241,26 @@ function addMilkIntake() {
 function editMilkIntake(id) {
   const item = DB.milkIntakes.find(m => m.id === id);
   if (!item) return;
-  const newQtyStr = prompt(`تعديل الكمية (كغ) لتوريد "${item.supplier}" (${getRaw(item.matId).name}):`, item.qty);
-  if (newQtyStr === null) return;
-  const newQty = parseFloat(newQtyStr);
-  if (isNaN(newQty) || newQty <= 0) return toast('أدخل كمية صحيحة أكبر من صفر');
-
-  const newPriceStr = prompt(`تعديل سعر الكيلو (${item.cur}):`, item.price);
-  if (newPriceStr === null) return;
-  const newPrice = parseFloat(newPriceStr);
-  if (isNaN(newPrice) || newPrice < 0) return toast('أدخل سعراً صحيحاً');
-
-  const newDate = prompt('تعديل التاريخ (YYYY-MM-DD):', item.date);
-  if (newDate !== null && /^\d{4}-\d{2}-\d{2}$/.test(newDate.trim())) {
-    item.date = newDate.trim();
-  }
-
-  item.qty = newQty;
-  item.price = newPrice;
-  item.total = newQty * newPrice;
-  DB.lastPrices['sup|' + item.supplier + '|' + item.matId] = newPrice;
-  saveDB();
-  toast('تم تعديل توريد الحليب وتحديث الحسابات');
-  renderAll();
+  document.getElementById('editModalTitle').textContent = 'تعديل بطاقة توريد حليب';
+  document.getElementById('editRecType').value = 'milk';
+  document.getElementById('editRecId').value = id;
+  document.getElementById('editPartyRow').classList.remove('hidden');
+  document.getElementById('editPartyLabel').textContent = 'اسم الحلّاب / المورد';
+  document.getElementById('editRecParty').setAttribute('list', 'suppliersList');
+  document.getElementById('editRecParty').value = item.supplier;
+  document.getElementById('editChannelRow').classList.add('hidden');
+  document.getElementById('editRecMat').innerHTML = DB.rawMaterials.map(r => `<option value="${r.id}">${r.name}</option>`).join('');
+  document.getElementById('editRecMat').value = item.matId;
+  document.getElementById('editRecQty').value = item.qty;
+  document.getElementById('editPriceCurRow').classList.remove('hidden');
+  document.getElementById('editRecPrice').value = item.price;
+  document.getElementById('editRecCur').value = item.cur;
+  document.getElementById('editPayWrap').classList.remove('hidden');
+  document.getElementById('editRecPay').value = item.pay;
+  document.getElementById('editRecDate').value = item.date;
+  document.getElementById('editNoteRow').classList.remove('hidden');
+  document.getElementById('editRecNote').value = item.note || '';
+  openModal('editRecordModal');
 }
 
 function deleteMilkIntake(id) {
@@ -1250,17 +1377,19 @@ function removeCarInv(prodId) {
 function editCarLoad(loadId) {
   const item = DB.carLoads.find(l => l.id === loadId);
   if (!item) return;
-  const val = prompt(`تعديل كمية التحميل لـ "${getProd(item.prodId).name}":`, item.qty);
-  if (val === null) return;
-  const newQty = parseFloat(val);
-  if (isNaN(newQty) || newQty <= 0) return toast('أدخل كمية صحيحة أكبر من صفر');
-  const diff = newQty - item.qty;
-  item.qty = newQty;
-  DB.cars[item.car][item.prodId] = Math.max(0, (DB.cars[item.car][item.prodId] || 0) + diff);
-  DB.fridge[item.prodId] = Math.max(0, (DB.fridge[item.prodId] || 0) - diff);
-  saveDB();
-  toast('تم تعديل حركة التحميل');
-  renderAll();
+  document.getElementById('editModalTitle').textContent = 'تعديل بطاقة تحميل سيارة';
+  document.getElementById('editRecType').value = 'carLoad';
+  document.getElementById('editRecId').value = loadId;
+  document.getElementById('editPartyRow').classList.add('hidden');
+  document.getElementById('editChannelRow').classList.add('hidden');
+  document.getElementById('editRecMat').innerHTML = DB.products.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+  document.getElementById('editRecMat').value = item.prodId;
+  document.getElementById('editRecQty').value = item.qty;
+  document.getElementById('editPriceCurRow').classList.add('hidden');
+  document.getElementById('editPayWrap').classList.add('hidden');
+  document.getElementById('editRecDate').value = item.date;
+  document.getElementById('editNoteRow').classList.add('hidden');
+  openModal('editRecordModal');
 }
 
 function deleteCarLoad(loadId) {
@@ -1357,42 +1486,103 @@ function selectCarLoadDate(d) {
 function editSale(saleId) {
   const item = DB.sales.find(s => s.id === saleId);
   if (!item) return;
-  const prodName = getProd(item.prodId).name;
-  const newQtyStr = prompt(`تعديل الكمية لـ "${prodName}" (${item.customer}):`, item.qty);
-  if (newQtyStr === null) return;
-  const newQty = parseFloat(newQtyStr);
-  if (isNaN(newQty) || newQty <= 0) return toast('أدخل كمية صحيحة أكبر من صفر');
+  document.getElementById('editModalTitle').textContent = 'تعديل بطاقة بيع / توزيع';
+  document.getElementById('editRecType').value = 'sale';
+  document.getElementById('editRecId').value = saleId;
+  document.getElementById('editPartyRow').classList.remove('hidden');
+  document.getElementById('editPartyLabel').textContent = 'اسم الزبون / البراد / الدكان';
+  document.getElementById('editRecParty').setAttribute('list', 'customersList');
+  document.getElementById('editRecParty').value = item.customer;
+  document.getElementById('editChannelRow').classList.remove('hidden');
+  document.getElementById('editRecChannel').value = item.channel;
+  document.getElementById('editRecMat').innerHTML = DB.products.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+  document.getElementById('editRecMat').value = item.prodId;
+  document.getElementById('editRecQty').value = item.qty;
+  const noMoney = (item.channel === 'return_fridge' || item.channel === 'damaged');
+  document.getElementById('editPriceCurRow').classList.toggle('hidden', noMoney);
+  document.getElementById('editRecPrice').value = item.price || 0;
+  document.getElementById('editRecCur').value = item.cur || 'SYP';
+  document.getElementById('editPayWrap').classList.toggle('hidden', noMoney);
+  document.getElementById('editRecPay').value = item.pay === 'cash' ? 'cash' : 'credit';
+  document.getElementById('editRecDate').value = item.date;
+  document.getElementById('editNoteRow').classList.add('hidden');
+  openModal('editRecordModal');
+}
 
-  let newPrice = item.price || 0;
-  if (item.channel !== 'return_fridge' && item.channel !== 'damaged') {
-    const newPriceStr = prompt(`تعديل السعر الإفرادي (${item.cur}):`, item.price);
-    if (newPriceStr === null) return;
-    const parsedPrice = parseFloat(newPriceStr);
-    if (isNaN(parsedPrice) || parsedPrice < 0) return toast('أدخل سعراً صحيحاً');
-    newPrice = parsedPrice;
-  }
+function saveEditedRecord() {
+  const type = document.getElementById('editRecType').value;
+  const id = parseFloat(document.getElementById('editRecId').value);
+  const newMat = document.getElementById('editRecMat').value;
+  const newQty = parseFloat(document.getElementById('editRecQty').value);
+  const newDate = document.getElementById('editRecDate').value || todayStr();
+  if (!newQty || newQty <= 0) return toast('أدخل كمية صحيحة أكبر من صفر');
 
-  const newDate = prompt('تعديل التاريخ (YYYY-MM-DD):', item.date);
-  if (newDate !== null && /^\d{4}-\d{2}-\d{2}$/.test(newDate.trim())) {
-    item.date = newDate.trim();
-  }
+  if (type === 'milk') {
+    const item = DB.milkIntakes.find(m => m.id === id);
+    if (!item) return;
+    const newPrice = parseFloat(document.getElementById('editRecPrice').value) || 0;
+    item.supplier = document.getElementById('editRecParty').value.trim() || item.supplier;
+    item.matId = newMat;
+    item.qty = newQty;
+    item.price = newPrice;
+    item.total = newQty * newPrice;
+    item.cur = document.getElementById('editRecCur').value;
+    item.pay = document.getElementById('editRecPay').value;
+    item.date = newDate;
+    item.note = document.getElementById('editRecNote').value.trim();
+    DB.lastPrices['sup|' + item.supplier + '|' + item.matId] = newPrice;
+  } else if (type === 'carLoad') {
+    const item = DB.carLoads.find(l => l.id === id);
+    if (!item) return;
+    // Revert old inventory
+    DB.cars[item.car][item.prodId] = Math.max(0, (DB.cars[item.car][item.prodId] || 0) - item.qty);
+    DB.fridge[item.prodId] = (DB.fridge[item.prodId] || 0) + item.qty;
+    // Apply new inventory
+    item.prodId = newMat;
+    item.qty = newQty;
+    item.date = newDate;
+    DB.fridge[newMat] = Math.max(0, (DB.fridge[newMat] || 0) - newQty);
+    DB.cars[item.car][newMat] = (DB.cars[item.car][newMat] || 0) + newQty;
+  } else if (type === 'sale') {
+    const item = DB.sales.find(s => s.id === id);
+    if (!item) return;
+    // Revert old inventory
+    if (item.source === 'factory') {
+      DB.fridge[item.prodId] = (DB.fridge[item.prodId] || 0) + item.qty;
+    } else if (DB.cars[item.source]) {
+      DB.cars[item.source][item.prodId] = (DB.cars[item.source][item.prodId] || 0) + item.qty;
+      if (item.channel === 'return_fridge') {
+        DB.fridge[item.prodId] = Math.max(0, (DB.fridge[item.prodId] || 0) - item.qty);
+      }
+    }
+    // Apply new values
+    const newChannel = document.getElementById('editRecChannel').value;
+    const noMoney = (newChannel === 'return_fridge' || newChannel === 'damaged');
+    const newPrice = noMoney ? 0 : (parseFloat(document.getElementById('editRecPrice').value) || 0);
+    item.customer = document.getElementById('editRecParty').value.trim() || item.customer;
+    if (newChannel === 'shop') item.customer = DB.settings.shopManager;
+    item.channel = newChannel;
+    item.prodId = newMat;
+    item.qty = newQty;
+    item.price = newPrice;
+    item.cur = document.getElementById('editRecCur').value;
+    item.pay = noMoney ? 'none' : document.getElementById('editRecPay').value;
+    item.total = noMoney ? 0 : (newQty * newPrice);
+    item.date = newDate;
 
-  const diff = newQty - item.qty;
-  // Adjust inventory based on source and channel
-  if (item.source === 'factory') {
-    DB.fridge[item.prodId] = Math.max(0, (DB.fridge[item.prodId] || 0) - diff);
-  } else if (DB.cars[item.source]) {
-    DB.cars[item.source][item.prodId] = Math.max(0, (DB.cars[item.source][item.prodId] || 0) - diff);
-    if (item.channel === 'return_fridge') {
-      DB.fridge[item.prodId] = Math.max(0, (DB.fridge[item.prodId] || 0) + diff);
+    // Deduct new inventory
+    if (item.source === 'factory') {
+      DB.fridge[item.prodId] = Math.max(0, (DB.fridge[item.prodId] || 0) - item.qty);
+    } else if (DB.cars[item.source]) {
+      DB.cars[item.source][item.prodId] = Math.max(0, (DB.cars[item.source][item.prodId] || 0) - item.qty);
+      if (item.channel === 'return_fridge') {
+        DB.fridge[item.prodId] = (DB.fridge[item.prodId] || 0) + item.qty;
+      }
     }
   }
-
-  item.qty = newQty;
-  item.price = newPrice;
-  item.total = (item.channel === 'return_fridge' || item.channel === 'damaged') ? 0 : (newQty * newPrice);
   saveDB();
-  toast('تم تعديل العملية وتحديث الجرد والحسابات');
+  closeModal('editRecordModal');
+  toast('تم حفظ التعديلات وتحديث الجرد والحسابات');
   renderAll();
 }
 
@@ -1419,15 +1609,36 @@ function deleteSale(saleId) {
   renderAll();
 }
 
+function getCarFinanceSummary(car, dateStr) {
+  const daySales = DB.sales.filter(s => s.date === dateStr && s.source === car && s.channel !== 'damaged' && s.channel !== 'return_fridge');
+  const cashSYP = daySales.filter(s => s.pay === 'cash' && s.cur === 'SYP').reduce((a, b) => a + b.total, 0);
+  const cashUSD = daySales.filter(s => s.pay === 'cash' && s.cur === 'USD').reduce((a, b) => a + b.total, 0);
+  const creditSYP = daySales.filter(s => s.pay === 'credit' && s.channel !== 'shop' && s.cur === 'SYP').reduce((a, b) => a + b.total, 0);
+  const creditUSD = daySales.filter(s => s.pay === 'credit' && s.channel !== 'shop' && s.cur === 'USD').reduce((a, b) => a + b.total, 0);
+  const shopSYP = daySales.filter(s => s.channel === 'shop' && s.cur === 'SYP').reduce((a, b) => a + b.total, 0);
+  const shopUSD = daySales.filter(s => s.channel === 'shop' && s.cur === 'USD').reduce((a, b) => a + b.total, 0);
+
+  // Customer debt payments collected into this car
+  const debtColSYP = DB.payments.filter(p => p.date === dateStr && p.type === 'customer' && p.dest === car && p.cur === 'SYP').reduce((a, b) => a + b.amount, 0);
+  const debtColUSD = DB.payments.filter(p => p.date === dateStr && p.type === 'customer' && p.dest === car && p.cur === 'USD').reduce((a, b) => a + b.amount, 0);
+
+  // Cash already handed over from this car on this date
+  const handSYP = DB.payments.filter(p => p.date === dateStr && p.type === 'car_handover' && p.party === car && p.cur === 'SYP').reduce((a, b) => a + b.amount, 0);
+  const handUSD = DB.payments.filter(p => p.date === dateStr && p.type === 'car_handover' && p.party === car && p.cur === 'USD').reduce((a, b) => a + b.amount, 0);
+
+  const netHandSYP = cashSYP + debtColSYP - handSYP;
+  const netHandUSD = cashUSD + debtColUSD - handUSD;
+  return { cashSYP, cashUSD, creditSYP, creditUSD, shopSYP, shopUSD, debtColSYP, debtColUSD, handSYP, handUSD, netHandSYP, netHandUSD, totalSYP: cashSYP + creditSYP + shopSYP, totalUSD: cashUSD + creditUSD + shopUSD };
+}
+
 function calcCashDiff() {
   const car = document.getElementById('activeCar').value;
-  const todaySales = DB.sales.filter(s => s.date === todayStr() && s.source === car && s.pay === 'cash');
-  const expSYP = todaySales.filter(s => s.cur === 'SYP').reduce((a, b) => a + b.total, 0);
-  const expUSD = todaySales.filter(s => s.cur === 'USD').reduce((a, b) => a + b.total, 0);
+  const sDate = document.getElementById('settleDate')?.value || todayStr();
+  const cf = getCarFinanceSummary(car, sDate);
   const actSYP = parseFloat(document.getElementById('actualCashSYP').value) || 0;
   const actUSD = parseFloat(document.getElementById('actualCashUSD').value) || 0;
-  const dSYP = actSYP - expSYP;
-  const dUSD = actUSD - expUSD;
+  const dSYP = actSYP - cf.netHandSYP;
+  const dUSD = actUSD - cf.netHandUSD;
   document.getElementById('cashDiffVal').textContent = `ل.س: ${dSYP >= 0 ? '+' : ''}${fmt(dSYP)}  |  $: ${dUSD >= 0 ? '+' : ''}${fmt(dUSD)}`;
 }
 
@@ -1475,13 +1686,104 @@ function receiveCustomer() {
   const party = document.getElementById('custPayName').value.trim();
   const amount = parseFloat(document.getElementById('custPayAmt').value);
   const cur = document.getElementById('custPayCur').value;
+  const dest = document.getElementById('custPayDest').value || 'factory';
   if (!party || !amount || amount <= 0) return toast('أكمل البيانات');
   const date = document.getElementById('custPayDate').value || todayStr();
-  DB.payments.unshift({ id: Date.now(), date, type: 'customer', party, amount, cur });
+  DB.payments.unshift({ id: Date.now(), date, type: 'customer', party, amount, cur, dest });
   saveDB();
   document.getElementById('custPayAmt').value = '';
-  toast('تم قبض دفعة من الزبون');
+  const destLabel = dest === 'shop' ? 'صندوق الدكان' : (dest === 'factory' ? 'صندوق المعمل' : 'صندوق السيارة');
+  toast('تم قبض الدفعة وإضافتها إلى ' + destLabel);
   renderAll();
+}
+
+function deletePayment(payId) {
+  const idx = DB.payments.findIndex(p => p.id === payId);
+  if (idx === -1) return;
+  if (!confirm('حذف هذه الدفعة؟')) return;
+  DB.payments.splice(idx, 1);
+  saveDB();
+  toast('تم حذف الدفعة');
+  renderAll();
+  if (window._activeCustStmt) openCustomerStatement(window._activeCustStmt);
+}
+
+function recordCarHandover() {
+  const car = document.getElementById('activeCar').value;
+  const amount = parseFloat(document.getElementById('handoverAmt').value);
+  const cur = document.getElementById('handoverCur').value;
+  const dest = document.getElementById('handoverDest').value;
+  const date = document.getElementById('handoverDate').value || todayStr();
+  if (!amount || amount <= 0) return toast('أدخل المبلغ المسلّم');
+  DB.payments.unshift({ id: Date.now(), date, type: 'car_handover', party: car, amount, cur, dest });
+  saveDB();
+  document.getElementById('handoverAmt').value = '';
+  toast('تم تسليم الكاش إلى ' + (dest === 'shop' ? 'صندوق الدكان' : 'صندوق المعمل'));
+  renderAll();
+}
+
+function destNameAr(dest) {
+  if (dest === 'shop') return 'صندوق الدكان';
+  if (dest === 'factory') return 'صندوق المعمل';
+  if (dest === 'car1') return DB.settings.car1Name;
+  if (dest === 'car2') return DB.settings.car2Name;
+  return 'صندوق المعمل';
+}
+
+function openCustomerStatement(custName) {
+  window._activeCustStmt = custName;
+  document.getElementById('custStmtTitle').textContent = 'كشف حساب: ' + custName;
+  const sales = DB.sales.filter(s => s.customer === custName && s.channel !== 'damaged' && s.channel !== 'return_fridge');
+  const pays = DB.payments.filter(p => p.type === 'customer' && p.party === custName);
+  const creditSYP = sales.filter(s => s.pay === 'credit' && s.cur === 'SYP').reduce((a, b) => a + b.total, 0);
+  const creditUSD = sales.filter(s => s.pay === 'credit' && s.cur === 'USD').reduce((a, b) => a + b.total, 0);
+  const paidSYP = pays.filter(p => p.cur === 'SYP').reduce((a, b) => a + b.amount, 0);
+  const paidUSD = pays.filter(p => p.cur === 'USD').reduce((a, b) => a + b.amount, 0);
+
+  let htmlStr = `
+    <div class="grid-2" style="margin-bottom:10px;">
+      <div class="kpi"><div class="kpi-label">إجمالي الآجل عليه</div><div class="kpi-val num" style="font-size:14px;">${fmt(creditSYP)} ل.س</div><div class="kpi-sub num">${fmt(creditUSD)} $</div></div>
+      <div class="kpi"><div class="kpi-label">إجمالي ما دفعه</div><div class="kpi-val num" style="color:var(--primary);font-size:14px;">${fmt(paidSYP)} ل.س</div><div class="kpi-sub num">${fmt(paidUSD)} $</div></div>
+    </div>
+    <div class="kpi" style="margin-bottom:12px;border-color:var(--gold);background:var(--gold-light);">
+      <div class="kpi-label">الرصيد المتبقي عليه</div>
+      <div class="kpi-val num" style="color:var(--gold);">${fmt(creditSYP - paidSYP)} ل.س &nbsp;|&nbsp; ${fmt(creditUSD - paidUSD)} $</div>
+    </div>
+    <div style="font-size:12px;font-weight:800;margin-bottom:6px;color:var(--primary);">سجل الدفعات التي دفعها (${pays.length})</div>
+    ${pays.length ? pays.map(p => `
+      <div class="list-item">
+        <div class="item-main">
+          <div class="item-title num">${fmt(p.amount)} ${p.cur}</div>
+          <div class="item-sub num">${p.date} • أضيف إلى: <b>${destNameAr(p.dest)}</b></div>
+        </div>
+        <button class="btn btn-danger btn-sm" onclick="deletePayment(${p.id})">حذف</button>
+      </div>`).join('') : '<div class="item-sub" style="margin-bottom:10px;">لم يدفع أي دفعة بعد</div>'}
+    <div style="font-size:12px;font-weight:800;margin:12px 0 6px;color:var(--muted);">فواتير ومشتريات الزبون (${sales.length})</div>
+    ${sales.slice(0, 20).map(s => `
+      <div class="list-item">
+        <div class="item-main">
+          <div class="item-title">${getProd(s.prodId).name}</div>
+          <div class="item-sub num">${s.date} • ${fmt(s.qty)} × ${fmt(s.price)} • ${s.pay === 'cash' ? 'نقدي' : 'آجل'}</div>
+        </div>
+        <div class="item-end num"><b>${fmt(s.total)} ${s.cur}</b></div>
+      </div>`).join('') || '<div class="item-sub">لا توجد فواتير</div>'}
+  `;
+  document.getElementById('custStmtBody').innerHTML = htmlStr;
+  openModal('custStatementModal');
+}
+
+function shareCustStmtWA() {
+  const c = window._activeCustStmt;
+  if (!c) return;
+  const bal = getCustomersBalances()[c] || { SYP: 0, USD: 0 };
+  const pays = DB.payments.filter(p => p.type === 'customer' && p.party === c);
+  let txt = `🧾 كشف حساب الزبون: ${c} (${todayStr()})\n`;
+  txt += `الرصيد المتبقي: ${fmt(bal.SYP)} ل.س | ${fmt(bal.USD)} $\n`;
+  if (pays.length) {
+    txt += `آخر الدفعات:\n`;
+    pays.slice(0, 5).forEach(p => { txt += `• ${p.date}: ${fmt(p.amount)} ${p.cur} (${destNameAr(p.dest)})\n`; });
+  }
+  openWA(txt);
 }
 
 /* Expenses & Employees */
@@ -2054,10 +2356,47 @@ function renderAll() {
     </div>`;
   }).join('') || '<div class="item-sub">لم يتم تنزيل بضاعة للدكان من السيارة بعد</div>';
 
-  const expSYP = carSalesToday.filter(s => s.pay === 'cash' && s.cur === 'SYP').reduce((a, b) => a + b.total, 0);
-  const expUSD = carSalesToday.filter(s => s.pay === 'cash' && s.cur === 'USD').reduce((a, b) => a + b.total, 0);
-  document.getElementById('settleExpSYP').textContent = fmt(expSYP);
-  document.getElementById('settleExpUSD').textContent = fmt(expUSD);
+  // Detailed Car Finance
+  const sDate = document.getElementById('settleDate')?.value || t;
+  const cf = getCarFinanceSummary(car, sDate);
+  document.getElementById('carFinanceDetailsBox').innerHTML = `
+    <div class="list-item"><div class="item-main"><div class="item-title">إجمالي مبيعات السيارة (${sDate})</div></div><div class="item-end num"><b>${fmt(cf.totalSYP)}</b> ل.س${cf.totalUSD ? `<br>${fmt(cf.totalUSD)} $` : ''}</div></div>
+    <div class="list-item"><div class="item-main"><div class="item-title">مبيعات نقدية (كاش)</div></div><div class="item-end num" style="color:var(--primary);"><b>${fmt(cf.cashSYP)}</b> ل.س${cf.cashUSD ? `<br>${fmt(cf.cashUSD)} $` : ''}</div></div>
+    <div class="list-item"><div class="item-main"><div class="item-title">مبيعات آجلة (ذمم زبائن)</div></div><div class="item-end num" style="color:var(--gold);"><b>${fmt(cf.creditSYP)}</b> ل.س${cf.creditUSD ? `<br>${fmt(cf.creditUSD)} $` : ''}</div></div>
+    <div class="list-item"><div class="item-main"><div class="item-title">بضاعة منزّلة للدكان</div></div><div class="item-end num"><b>${fmt(cf.shopSYP)}</b> ل.س${cf.shopUSD ? `<br>${fmt(cf.shopUSD)} $` : ''}</div></div>
+    <div class="list-item"><div class="item-main"><div class="item-title">مقبوضات ذمم بيد السيارة</div></div><div class="item-end num" style="color:var(--primary);">+${fmt(cf.debtColSYP)} ل.س${cf.debtColUSD ? `<br>+${fmt(cf.debtColUSD)} $` : ''}</div></div>
+    <div class="list-item"><div class="item-main"><div class="item-title">كاش مسلّم للصناديق اليوم</div></div><div class="item-end num" style="color:var(--danger);">-${fmt(cf.handSYP)} ل.س${cf.handUSD ? `<br>-${fmt(cf.handUSD)} $` : ''}</div></div>
+  `;
+  document.getElementById('settleExpSYP').textContent = fmt(cf.netHandSYP);
+  document.getElementById('settleExpUSD').textContent = fmt(cf.netHandUSD);
+
+  const carHands = DB.payments.filter(p => p.type === 'car_handover' && p.party === car).slice(0, 8);
+  document.getElementById('carHandoverList').innerHTML = carHands.map(p => `
+    <div class="list-item">
+      <div class="item-main"><div class="item-title">تسليم إلى ${destNameAr(p.dest)}</div><div class="item-sub num">${p.date}</div></div>
+      <div style="display:flex;align-items:center;gap:6px;"><b class="num">${fmt(p.amount)} ${p.cur}</b><button class="btn btn-danger btn-sm" onclick="deletePayment(${p.id})">حذف</button></div>
+    </div>`).join('') || '<div class="item-sub">لا توجد تسليمات مسجلة</div>';
+
+  // Cash Boxes Summary on Home
+  const facInSYP = DB.sales.filter(s => s.source === 'factory' && s.pay === 'cash' && s.cur === 'SYP').reduce((a, b) => a + b.total, 0)
+    + DB.payments.filter(p => (p.type === 'shop' || p.dest === 'factory') && p.cur === 'SYP').reduce((a, b) => a + b.amount, 0);
+  const facOutSYP = DB.milkIntakes.filter(m => m.pay === 'cash' && m.cur === 'SYP').reduce((a, b) => a + b.total, 0)
+    + DB.payments.filter(p => p.type === 'supplier' && p.cur === 'SYP').reduce((a, b) => a + b.amount, 0)
+    + DB.expenses.filter(e => e.cur === 'SYP').reduce((a, b) => a + b.amount, 0)
+    + DB.withdrawals.filter(w => w.src === 'factory' && w.cur === 'SYP').reduce((a, b) => a + b.amount, 0);
+  const facInUSD = DB.sales.filter(s => s.source === 'factory' && s.pay === 'cash' && s.cur === 'USD').reduce((a, b) => a + b.total, 0)
+    + DB.payments.filter(p => (p.type === 'shop' || p.dest === 'factory') && p.cur === 'USD').reduce((a, b) => a + b.amount, 0);
+  const facOutUSD = DB.milkIntakes.filter(m => m.pay === 'cash' && m.cur === 'USD').reduce((a, b) => a + b.total, 0)
+    + DB.payments.filter(p => p.type === 'supplier' && p.cur === 'USD').reduce((a, b) => a + b.amount, 0)
+    + DB.expenses.filter(e => e.cur === 'USD').reduce((a, b) => a + b.amount, 0)
+    + DB.withdrawals.filter(w => w.src === 'factory' && w.cur === 'USD').reduce((a, b) => a + b.amount, 0);
+  document.getElementById('kpiFacBoxSYP').textContent = fmt(facInSYP - facOutSYP) + ' ل.س';
+  document.getElementById('kpiFacBoxUSD').textContent = fmt(facInUSD - facOutUSD) + ' $';
+
+  const shopBoxSYP = DB.payments.filter(p => p.dest === 'shop' && p.cur === 'SYP').reduce((a, b) => a + b.amount, 0);
+  const shopBoxUSD = DB.payments.filter(p => p.dest === 'shop' && p.cur === 'USD').reduce((a, b) => a + b.amount, 0);
+  document.getElementById('kpiShopBoxSYP').textContent = fmt(shopBoxSYP) + ' ل.س';
+  document.getElementById('kpiShopBoxUSD').textContent = fmt(shopBoxUSD) + ' $';
 
   // Shop recent payments with dates
   const shopPays = DB.payments.filter(p => p.type === 'shop').slice(0, 8);
@@ -2076,9 +2415,22 @@ function renderAll() {
     <div class="item-end num"><b>${fmt(v.SYP)} ل.س</b><br><span style="color:var(--usd);">${fmt(v.USD)} $</span></div></div>`).join('') || '<div class="item-sub">لا توجد ذمم حلابة</div>';
 
   const custMap = getCustomersBalances();
-  document.getElementById('customersLedger').innerHTML = Object.entries(custMap).map(([k, v]) => `
-    <div class="list-item"><div class="item-main"><div class="item-title">${k}</div></div>
-    <div class="item-end num"><b>${fmt(v.SYP)} ل.س</b><br><span style="color:var(--usd);">${fmt(v.USD)} $</span></div></div>`).join('') || '<div class="item-sub">لا توجد ذمم زبائن</div>';
+  document.getElementById('customersLedger').innerHTML = Object.entries(custMap).map(([k, v]) => {
+    const pays = DB.payments.filter(p => p.type === 'customer' && p.party === k);
+    const paidSYP = pays.filter(p => p.cur === 'SYP').reduce((a, b) => a + b.amount, 0);
+    const paidUSD = pays.filter(p => p.cur === 'USD').reduce((a, b) => a + b.amount, 0);
+    const safeK = k.replace(/'/g, "\\'");
+    return `
+    <div class="list-item" style="cursor:pointer;" onclick="openCustomerStatement('${safeK}')">
+      <div class="item-main">
+        <div class="item-title">${k}</div>
+        <div class="item-sub num">دفع: ${fmt(paidSYP)} ل.س${paidUSD ? ' | ' + fmt(paidUSD) + ' $' : ''} (${pays.length} دفعة) • اضغط للتفاصيل</div>
+      </div>
+      <div class="item-end num">
+        <b style="color:var(--gold);">${fmt(v.SYP)} ل.س</b>${v.USD ? `<br><span style="color:var(--usd);">${fmt(v.USD)} $</span>` : ''}
+      </div>
+    </div>`;
+  }).join('') || '<div class="item-sub">لا توجد ذمم زبائن</div>';
 
   // Expenses & Employees
   document.getElementById('expList').innerHTML = DB.expenses.slice(0, 12).map(e => `

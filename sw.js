@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dairy-factory-v11';
+const CACHE_NAME = 'dairy-factory-v12';
 const ASSETS = [
   './',
   './index.html',

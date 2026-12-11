@@ -483,6 +483,10 @@
         <div class="form-group"><label>التاريخ</label><input id="dirDate" type="date" class="date-input" /></div>
         <button class="btn btn-primary" onclick="addDirectSale()">تسجيل مبيع من المعمل</button>
       </div>
+      <div class="card">
+        <div class="card-head"><div class="card-title">سجل مبيعات المعمل المباشرة (تعديل / حذف)</div></div>
+        <div id="directSalesList"></div>
+      </div>
     </div>
   </section>
 
@@ -522,7 +526,8 @@
         <div id="carInvList"></div>
       </div>
       <div class="card">
-        <div class="card-head"><div class="card-title">سجل تحميلات السيارة (تعديل / حذف)</div></div>
+        <div class="card-head"><div class="card-title">سجل تحميلات السيارة (تبويبات حسب التاريخ)</div></div>
+        <div id="carLoadDateTabs" class="subtabs" style="margin-bottom:8px;"></div>
         <div id="carLoadsList"></div>
       </div>
     </div>
@@ -621,6 +626,13 @@
         <div class="form-group"><label>التاريخ</label><input id="shopPayDate" type="date" class="date-input" /></div>
         <button class="btn btn-primary" onclick="addShopPayment()">تسجيل قبض دفعة من الدكان</button>
         <div id="shopPayList" style="margin-top:10px;"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">البضاعة المنزّلة للدكان من السيارة</div>
+        </div>
+        <div id="shopDeliveriesList"></div>
       </div>
 
       <div class="card">
@@ -927,6 +939,7 @@ const DEFAULT_DATA = () => ({
 let DB = loadDB();
 let currentTab = 'home';
 let reportPeriod = 'day';
+let selectedCarLoadDate = '';
 let deferredPrompt = null;
 let lastBackTs = 0;
 let pinBuffer = '';
@@ -1333,6 +1346,76 @@ function repeatYesterdayDist() {
   });
   saveDB();
   toast('تم تكرار توزيع ' + lastDate);
+  renderAll();
+}
+
+function selectCarLoadDate(d) {
+  selectedCarLoadDate = d;
+  renderAll();
+}
+
+function editSale(saleId) {
+  const item = DB.sales.find(s => s.id === saleId);
+  if (!item) return;
+  const prodName = getProd(item.prodId).name;
+  const newQtyStr = prompt(`تعديل الكمية لـ "${prodName}" (${item.customer}):`, item.qty);
+  if (newQtyStr === null) return;
+  const newQty = parseFloat(newQtyStr);
+  if (isNaN(newQty) || newQty <= 0) return toast('أدخل كمية صحيحة أكبر من صفر');
+
+  let newPrice = item.price || 0;
+  if (item.channel !== 'return_fridge' && item.channel !== 'damaged') {
+    const newPriceStr = prompt(`تعديل السعر الإفرادي (${item.cur}):`, item.price);
+    if (newPriceStr === null) return;
+    const parsedPrice = parseFloat(newPriceStr);
+    if (isNaN(parsedPrice) || parsedPrice < 0) return toast('أدخل سعراً صحيحاً');
+    newPrice = parsedPrice;
+  }
+
+  const newDate = prompt('تعديل التاريخ (YYYY-MM-DD):', item.date);
+  if (newDate !== null && /^\d{4}-\d{2}-\d{2}$/.test(newDate.trim())) {
+    item.date = newDate.trim();
+  }
+
+  const diff = newQty - item.qty;
+  // Adjust inventory based on source and channel
+  if (item.source === 'factory') {
+    DB.fridge[item.prodId] = Math.max(0, (DB.fridge[item.prodId] || 0) - diff);
+  } else if (DB.cars[item.source]) {
+    DB.cars[item.source][item.prodId] = Math.max(0, (DB.cars[item.source][item.prodId] || 0) - diff);
+    if (item.channel === 'return_fridge') {
+      DB.fridge[item.prodId] = Math.max(0, (DB.fridge[item.prodId] || 0) + diff);
+    }
+  }
+
+  item.qty = newQty;
+  item.price = newPrice;
+  item.total = (item.channel === 'return_fridge' || item.channel === 'damaged') ? 0 : (newQty * newPrice);
+  saveDB();
+  toast('تم تعديل العملية وتحديث الجرد والحسابات');
+  renderAll();
+}
+
+function deleteSale(saleId) {
+  const idx = DB.sales.findIndex(s => s.id === saleId);
+  if (idx === -1) return;
+  const item = DB.sales[idx];
+  const prodName = getProd(item.prodId).name;
+  if (!confirm(`حذف عملية "${prodName}" (${fmt(item.qty)}) للجهة "${item.customer}" وإرجاع الكمية للجرد؟`)) return;
+
+  // Restore inventory
+  if (item.source === 'factory') {
+    DB.fridge[item.prodId] = (DB.fridge[item.prodId] || 0) + item.qty;
+  } else if (DB.cars[item.source]) {
+    DB.cars[item.source][item.prodId] = (DB.cars[item.source][item.prodId] || 0) + item.qty;
+    if (item.channel === 'return_fridge') {
+      DB.fridge[item.prodId] = Math.max(0, (DB.fridge[item.prodId] || 0) - item.qty);
+    }
+  }
+
+  DB.sales.splice(idx, 1);
+  saveDB();
+  toast('تم الحذف وتحديث الجرد والحسابات');
   renderAll();
 }
 
@@ -1904,21 +1987,72 @@ function renderAll() {
       </div>
     </div>`).join('') || '<div class="item-sub">لا توجد حمولة حالياً بالسيارة</div>';
 
-  const recentLoads = DB.carLoads.filter(l => l.car === car).slice(0, 12);
-  document.getElementById('carLoadsList').innerHTML = recentLoads.map(l => `
+  // Car Loads grouped by Date Tabs
+  const allCarLoads = DB.carLoads.filter(l => l.car === car);
+  const loadDates = [...new Set(allCarLoads.map(l => l.date))].sort((a, b) => b.localeCompare(a));
+  if (!loadDates.includes(selectedCarLoadDate)) {
+    selectedCarLoadDate = loadDates[0] || '';
+  }
+  document.getElementById('carLoadDateTabs').innerHTML = loadDates.map(d => `
+    <button class="subtab num ${d === selectedCarLoadDate ? 'active' : ''}" onclick="selectCarLoadDate('${d}')">${d}</button>
+  `).join('');
+
+  const filteredLoads = selectedCarLoadDate ? allCarLoads.filter(l => l.date === selectedCarLoadDate) : [];
+  document.getElementById('carLoadsList').innerHTML = filteredLoads.map(l => `
     <div class="list-item">
       <div class="item-main"><div class="item-title">${getProd(l.prodId).name}</div><div class="item-sub num">${l.date} • حمولة: <b>${fmt(l.qty)}</b> ${getProd(l.prodId).unit}</div></div>
-      <div style="display:flex;gap:4px;">
+      <div style="display:flex;gap:4px;flex-shrink:0;">
         <button class="btn btn-outline btn-sm" onclick="editCarLoad(${l.id})">تعديل</button>
         <button class="btn btn-danger btn-sm" onclick="deleteCarLoad(${l.id})">حذف</button>
       </div>
-    </div>`).join('') || '<div class="item-sub">لا توجد تحميلات مسجلة اليوم</div>';
+    </div>`).join('') || '<div class="item-sub">لا توجد تحميلات مسجلة لهذه السيارة</div>';
 
+  // Car Distributions with Edit/Delete
+  const chLabels = { qarisheh: 'قريشة', fridge_ext: 'برادات', shop: 'الدكان', direct_car: 'مبيع سيارة', return_fridge: 'إرجاع للبراد', damaged: 'تالف' };
   const carSalesToday = DB.sales.filter(s => s.date === t && s.source === car);
-  const carSalesRecent = DB.sales.filter(s => s.source === car).slice(0, 12);
+  const carSalesRecent = DB.sales.filter(s => s.source === car).slice(0, 20);
   document.getElementById('carDistList').innerHTML = carSalesRecent.map(s => `
-    <div class="list-item"><div class="item-main"><div class="item-title">${s.customer} • ${getProd(s.prodId).name}</div><div class="item-sub num">${s.date} • ${s.channel} • ${s.pay === 'cash' ? 'نقدي' : 'آجل'}</div></div>
-    <div class="item-end num"><b>${fmt(s.qty)}</b><br><span style="font-size:11px;">${fmt(s.total)} ${s.cur}</span></div></div>`).join('') || '<div class="item-sub">لا توجد توزيعات اليوم</div>';
+    <div class="list-item">
+      <div class="item-main">
+        <div class="item-title">${s.customer} • ${getProd(s.prodId).name}</div>
+        <div class="item-sub num">${s.date} • ${chLabels[s.channel] || s.channel} • <b>${fmt(s.qty)}</b> ${getProd(s.prodId).unit} • ${fmt(s.total)} ${s.cur} (${s.pay === 'cash' ? 'نقدي' : (s.pay === 'credit' ? 'آجل' : '-')})</div>
+      </div>
+      <div style="display:flex;gap:4px;flex-shrink:0;">
+        <button class="btn btn-outline btn-sm" onclick="editSale(${s.id})">تعديل</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteSale(${s.id})">حذف</button>
+      </div>
+    </div>`).join('') || '<div class="item-sub">لا توجد توزيعات مسجلة</div>';
+
+  // Direct Factory Sales with Edit/Delete
+  const directSalesRecent = DB.sales.filter(s => s.source === 'factory').slice(0, 15);
+  document.getElementById('directSalesList').innerHTML = directSalesRecent.map(s => `
+    <div class="list-item">
+      <div class="item-main">
+        <div class="item-title">${s.customer} • ${getProd(s.prodId).name}</div>
+        <div class="item-sub num">${s.date} • <b>${fmt(s.qty)}</b> ${getProd(s.prodId).unit} × ${fmt(s.price)} = <b>${fmt(s.total)} ${s.cur}</b> (${s.pay === 'cash' ? 'نقدي' : 'آجل'})</div>
+      </div>
+      <div style="display:flex;gap:4px;flex-shrink:0;">
+        <button class="btn btn-outline btn-sm" onclick="editSale(${s.id})">تعديل</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteSale(${s.id})">حذف</button>
+      </div>
+    </div>`).join('') || '<div class="item-sub">لا توجد مبيعات مباشرة من المعمل بعد</div>';
+
+  // Shop Deliveries from Cars with Edit/Delete
+  const shopDeliveries = DB.sales.filter(s => s.channel === 'shop').slice(0, 25);
+  document.getElementById('shopDeliveriesList').innerHTML = shopDeliveries.map(s => {
+    const carLabel = s.source === 'car1' ? DB.settings.car1Name : (s.source === 'car2' ? DB.settings.car2Name : 'المعمل');
+    return `
+    <div class="list-item">
+      <div class="item-main">
+        <div class="item-title">${getProd(s.prodId).name}</div>
+        <div class="item-sub num">${s.date} • من ${carLabel} • <b>${fmt(s.qty)}</b> ${getProd(s.prodId).unit} × ${fmt(s.price)} = <b>${fmt(s.total)} ${s.cur}</b></div>
+      </div>
+      <div style="display:flex;gap:4px;flex-shrink:0;">
+        <button class="btn btn-outline btn-sm" onclick="editSale(${s.id})">تعديل</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteSale(${s.id})">حذف</button>
+      </div>
+    </div>`;
+  }).join('') || '<div class="item-sub">لم يتم تنزيل بضاعة للدكان من السيارة بعد</div>';
 
   const expSYP = carSalesToday.filter(s => s.pay === 'cash' && s.cur === 'SYP').reduce((a, b) => a + b.total, 0);
   const expUSD = carSalesToday.filter(s => s.pay === 'cash' && s.cur === 'USD').reduce((a, b) => a + b.total, 0);

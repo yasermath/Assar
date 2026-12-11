@@ -1453,6 +1453,43 @@ function addProduction() {
   renderAll();
 }
 
+function editProduction(id) {
+  const item = DB.productions.find(p => p.id === id);
+  if (!item) return;
+  document.getElementById('editModalTitle').textContent = item.qty < 0 ? 'تعديل بطاقة خصم من البراد' : 'تعديل بطاقة التصنيع والإنتاج';
+  document.getElementById('editRecType').value = 'prod';
+  document.getElementById('editRecId').value = id;
+  document.getElementById('editPartyRow').classList.add('hidden');
+  document.getElementById('editChannelRow').classList.add('hidden');
+  document.getElementById('editRecMat').innerHTML = DB.products.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+  document.getElementById('editRecMat').value = item.prodId;
+  document.getElementById('editRecQty').value = Math.abs(item.qty);
+  const isDeduct = item.qty < 0;
+  document.getElementById('editPriceCurRow').classList.toggle('hidden', isDeduct);
+  document.getElementById('editRecPrice').value = item.price || 0;
+  document.getElementById('editRecCur').value = item.cur || 'SYP';
+  document.getElementById('editPayWrap').classList.add('hidden');
+  document.getElementById('editRecDate').value = item.date;
+  document.getElementById('editNoteRow').classList.remove('hidden');
+  document.getElementById('editRecNote').value = item.note || '';
+  openModal('editRecordModal');
+}
+
+function deleteProduction(id) {
+  const idx = DB.productions.findIndex(p => p.id === id);
+  if (idx === -1) return;
+  const item = DB.productions[idx];
+  const prodName = getProd(item.prodId).name;
+  if (!confirm(`حذف سجل "${prodName}" (${fmt(item.qty)} ${getProd(item.prodId).unit}) وتحديث جرد البراد؟`)) return;
+  if (item.creamDest !== 'ghee') {
+    DB.fridge[item.prodId] = Math.max(0, (DB.fridge[item.prodId] || 0) - item.qty);
+  }
+  DB.productions.splice(idx, 1);
+  saveDB();
+  toast('تم الحذف وتحديث جرد البراد');
+  renderAll();
+}
+
 function deductFromFridge() {
   const prodId = document.getElementById('starterMat').value;
   const qty = parseFloat(document.getElementById('starterQty').value);
@@ -1734,6 +1771,32 @@ function saveEditedRecord() {
       if (item.channel === 'return_fridge') {
         DB.fridge[item.prodId] = (DB.fridge[item.prodId] || 0) + item.qty;
       }
+    }
+  } else if (type === 'prod') {
+    const item = DB.productions.find(p => p.id === id);
+    if (!item) return;
+    const wasNeg = item.qty < 0;
+    const signedNewQty = wasNeg ? -Math.abs(newQty) : Math.abs(newQty);
+    // Revert old fridge impact
+    if (item.creamDest !== 'ghee') {
+      DB.fridge[item.prodId] = Math.max(0, (DB.fridge[item.prodId] || 0) - item.qty);
+    }
+    // Apply new values
+    const newPrice = wasNeg ? 0 : (parseFloat(document.getElementById('editRecPrice').value) || 0);
+    const newCur = document.getElementById('editRecCur').value;
+    item.prodId = newMat;
+    item.qty = signedNewQty;
+    item.price = newPrice;
+    item.cur = newCur;
+    item.total = wasNeg ? 0 : (signedNewQty * newPrice);
+    item.date = newDate;
+    item.note = document.getElementById('editRecNote').value.trim();
+    if (!wasNeg && newPrice > 0) {
+      DB.lastPrices['prod|' + newMat] = { price: newPrice, cur: newCur };
+    }
+    // Apply new fridge impact
+    if (item.creamDest !== 'ghee') {
+      DB.fridge[item.prodId] = Math.max(0, (DB.fridge[item.prodId] || 0) + item.qty);
     }
   }
   saveDB();
@@ -2440,9 +2503,17 @@ function renderAll() {
     </div>`;
   }).join('') || '<div class="item-sub">لا توجد توريدات بعد</div>';
 
-  document.getElementById('prodList').innerHTML = DB.productions.slice(0, 12).map(p => `
-    <div class="list-item"><div class="item-main"><div class="item-title">${getProd(p.prodId).name}</div><div class="item-sub num">${p.date}${p.price ? ' • السعر: ' + fmt(p.price) + ' ' + (p.cur || 'SYP') : ''}${p.note ? ' • ' + p.note : ''}</div></div>
-    <div class="item-end num"><b>${fmt(p.qty)}</b> ${getProd(p.prodId).unit}${p.total ? '<br><span style="font-size:11px;color:var(--primary);">' + fmt(p.total) + ' ' + (p.cur || 'SYP') + '</span>' : ''}</div></div>`).join('') || '<div class="item-sub">لا يوجد إنتاج مسجل بعد</div>';
+  document.getElementById('prodList').innerHTML = DB.productions.slice(0, 20).map(p => `
+    <div class="list-item">
+      <div class="item-main">
+        <div class="item-title">${getProd(p.prodId).name}</div>
+        <div class="item-sub num">${p.date} • <b>${fmt(p.qty)}</b> ${getProd(p.prodId).unit}${p.price ? ' • السعر: ' + fmt(p.price) + ' ' + (p.cur || 'SYP') : ''}${p.total ? ' (' + fmt(p.total) + ')' : ''}${p.note ? ' • ' + p.note : ''}</div>
+      </div>
+      <div style="display:flex;gap:4px;flex-shrink:0;">
+        <button class="btn btn-outline btn-sm" onclick="editProduction(${p.id})">تعديل</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteProduction(${p.id})">حذف</button>
+      </div>
+    </div>`).join('') || '<div class="item-sub">لا يوجد إنتاج مسجل بعد</div>';
 
   document.getElementById('fridgeInvList').innerHTML = Object.entries(DB.fridge).filter(([,q]) => q > 0).map(([id, q]) => `
     <div class="list-item"><div class="item-main"><div class="item-title">${getProd(id).name}</div></div><div class="item-end num"><b>${fmt(q)}</b> ${getProd(id).unit}</div></div>`).join('') || '<div class="item-sub">البراد فارغ حالياً</div>';

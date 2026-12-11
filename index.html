@@ -407,13 +407,13 @@
       <div class="card">
         <div class="card-head"><div class="card-title">تسجيل توريد حليب / بودرة</div></div>
         <div class="form-row">
-          <div><label>المادة الأولية</label><select id="milkMat" onchange="autoFillSupplierPrice()"></select></div>
-          <div><label>اسم الحلّاب / المورد</label><input id="milkSupplier" list="suppliersList" placeholder="مثلاً: أبو علي" onchange="autoFillSupplierPrice()" /></div>
+          <div><label>المادة الأولية</label><select id="milkMat"></select></div>
+          <div><label>اسم الحلّاب / المورد</label><input id="milkSupplier" list="suppliersList" placeholder="مثلاً: أبو خالد" /></div>
         </div>
         <datalist id="suppliersList"></datalist>
         <div class="form-row">
           <div><label>الكمية (كغ)</label><input id="milkQty" type="number" step="0.1" placeholder="0" /></div>
-          <div><label>سعر الكيلو</label><input id="milkPrice" type="number" step="0.01" placeholder="0" /></div>
+          <div><label>سعر الكيلو (اختياري)</label><input id="milkPrice" type="number" step="0.01" placeholder="اتركه فارغاً للتسعير لاحقاً" /></div>
         </div>
         <div class="form-row">
           <div><label>العملة</label><select id="milkCur"><option value="SYP">ليرة سورية (SYP)</option><option value="USD">دولار (USD)</option></select></div>
@@ -694,9 +694,39 @@
     </div>
 
     <div id="sub-shop-suppliers" class="hidden">
+      <div class="card" style="border-color:var(--gold);">
+        <div class="card-head">
+          <div class="card-title">تسعير الحليب للحلّاب (كل 15 يوم / فترة)</div>
+          <span class="badge badge-gold">1 و 15 الشهر</span>
+        </div>
+        <div class="form-row">
+          <div><label>اسم الحلّاب</label><input id="batchSupName" list="suppliersList" placeholder="مثلاً: أبو خالد" oninput="updateBatchPreview()" /></div>
+          <div><label>نوع الحليب</label><select id="batchSupMat" onchange="updateBatchPreview()"></select></div>
+        </div>
+        <div class="subtabs" style="margin-bottom:8px;">
+          <button class="subtab active" id="btnHalfAll" onclick="setBatchRange('all',this)">كل غير المسعّر</button>
+          <button class="subtab" onclick="setBatchRange('h1',this)">1 – 15 الشهر</button>
+          <button class="subtab" onclick="setBatchRange('h2',this)">16 – آخر الشهر</button>
+        </div>
+        <div class="form-row">
+          <div><label>من تاريخ</label><input id="batchFrom" type="date" onchange="updateBatchPreview()" /></div>
+          <div><label>إلى تاريخ</label><input id="batchTo" type="date" onchange="updateBatchPreview()" /></div>
+        </div>
+        <div id="batchPreviewBox" class="kpi" style="margin-bottom:8px;">
+          <div class="kpi-label">الكمية غير المسعّرة للفترة</div>
+          <div class="kpi-val num" style="color:var(--gold);" id="batchQtyPreview">0 كغ (0 توريدات)</div>
+          <div class="kpi-sub num" id="batchTotalPreview">الإجمالي بعد التسعير: 0</div>
+        </div>
+        <div class="form-row">
+          <div><label>سعر الكيلو المتفق عليه</label><input id="batchMilkPrice" type="number" step="0.01" placeholder="أدخل السعر" oninput="updateBatchPreview()" /></div>
+          <div><label>العملة</label><select id="batchMilkCur" onchange="updateBatchPreview()"><option value="SYP">ليرة سورية (SYP)</option><option value="USD">دولار (USD)</option></select></div>
+        </div>
+        <button class="btn btn-gold" style="width:100%;" onclick="applyBatchMilkPrice()">اعتماد التسعير وإضافته لحساب الحلّاب</button>
+      </div>
+
       <div class="card">
         <div class="card-head">
-          <div class="card-title">التصفية الأسبوعية وذمم الحلابة (علينا)</div>
+          <div class="card-title">ذمم الحلّابين وتسديد الدفعات (علينا)</div>
           <button class="btn btn-outline btn-sm" onclick="shareSuppliersWeeklyWA()">واتساب</button>
         </div>
         <div class="form-row">
@@ -1227,15 +1257,98 @@ function addMilkIntake() {
   const pay = document.getElementById('milkPay').value;
   const note = document.getElementById('milkNote').value.trim();
   if (!qty || qty <= 0) return toast('أدخل الكمية بشكل صحيح');
-  const total = qty * price;
+  const priced = price > 0;
+  const total = priced ? (qty * price) : 0;
   const date = document.getElementById('milkDate').value || todayStr();
-  DB.milkIntakes.unshift({ id: Date.now(), date, matId, supplier, qty, price, total, cur, pay, note });
-  DB.lastPrices['sup|' + supplier + '|' + matId] = price;
+  DB.milkIntakes.unshift({ id: Date.now(), date, matId, supplier, qty, price, total, priced, cur, pay, note });
+  if (priced) DB.lastPrices['sup|' + supplier + '|' + matId] = price;
   saveDB();
   document.getElementById('milkQty').value = '';
+  document.getElementById('milkPrice').value = '';
   document.getElementById('milkNote').value = '';
-  toast('تم تسجيل توريد الحليب');
+  toast(priced ? 'تم تسجيل توريد الحليب' : 'تم تسجيل التوريد بدون سعر (للتسعير لاحقاً)');
   renderAll();
+}
+
+function getMatchingUnpricedMilk() {
+  const sup = (document.getElementById('batchSupName')?.value || '').trim();
+  const mat = document.getElementById('batchSupMat')?.value || 'all';
+  const from = document.getElementById('batchFrom')?.value || '';
+  const to = document.getElementById('batchTo')?.value || '';
+  if (!sup) return [];
+  return DB.milkIntakes.filter(m => {
+    const isUnpriced = (m.priced === false) || (!m.price || m.price <= 0);
+    if (!isUnpriced) return false;
+    if (m.supplier !== sup) return false;
+    if (mat !== 'all' && m.matId !== mat) return false;
+    if (from && m.date < from) return false;
+    if (to && m.date > to) return false;
+    return true;
+  });
+}
+
+function setBatchRange(mode, btn) {
+  if (btn) {
+    btn.parentElement.querySelectorAll('.subtab').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const lastDay = String(new Date(y, now.getMonth() + 1, 0).getDate()).padStart(2, '0');
+  if (mode === 'all') {
+    document.getElementById('batchFrom').value = '';
+    document.getElementById('batchTo').value = '';
+  } else if (mode === 'h1') {
+    document.getElementById('batchFrom').value = `${y}-${m}-01`;
+    document.getElementById('batchTo').value = `${y}-${m}-15`;
+  } else if (mode === 'h2') {
+    document.getElementById('batchFrom').value = `${y}-${m}-16`;
+    document.getElementById('batchTo').value = `${y}-${m}-${lastDay}`;
+  }
+  updateBatchPreview();
+}
+
+function updateBatchPreview() {
+  const list = getMatchingUnpricedMilk();
+  const totalKg = list.reduce((a, b) => a + b.qty, 0);
+  const price = parseFloat(document.getElementById('batchMilkPrice')?.value) || 0;
+  const cur = document.getElementById('batchMilkCur')?.value || 'SYP';
+  const qEl = document.getElementById('batchQtyPreview');
+  const tEl = document.getElementById('batchTotalPreview');
+  if (qEl) qEl.textContent = `${fmt(totalKg)} كغ (${list.length} توريدات)`;
+  if (tEl) tEl.textContent = `الإجمالي بعد التسعير: ${fmt(totalKg * price)} ${cur}`;
+}
+
+function applyBatchMilkPrice() {
+  const sup = document.getElementById('batchSupName').value.trim();
+  const price = parseFloat(document.getElementById('batchMilkPrice').value);
+  const cur = document.getElementById('batchMilkCur').value;
+  if (!sup) return toast('اختر اسم الحلّاب أولاً');
+  if (!price || price <= 0) return toast('أدخل سعر الكيلو المتفق عليه');
+  const list = getMatchingUnpricedMilk();
+  if (!list.length) return toast('لا توجد توريدات غير مسعّرة لهذا الحلّاب في هذه الفترة');
+  const totalKg = list.reduce((a, b) => a + b.qty, 0);
+  const totalAmt = totalKg * price;
+  if (!confirm(`اعتماد سعر ${fmt(price)} ${cur} للكيلو على ${fmt(totalKg)} كغ (${list.length} توريد) للحلّاب "${sup}"؟\nالإجمالي: ${fmt(totalAmt)} ${cur}`)) return;
+  list.forEach(m => {
+    m.price = price;
+    m.cur = cur;
+    m.total = m.qty * price;
+    m.priced = true;
+    if (m.pay !== 'cash') m.pay = 'credit';
+  });
+  saveDB();
+  document.getElementById('batchMilkPrice').value = '';
+  toast(`تم تسعير ${fmt(totalKg)} كغ وإضافة ${fmt(totalAmt)} ${cur} لحساب ${sup}`);
+  renderAll();
+}
+
+function selectSupplierForAction(name) {
+  document.getElementById('batchSupName').value = name;
+  document.getElementById('supPayName').value = name;
+  updateBatchPreview();
+  toast('تم اختيار الحلّاب: ' + name);
 }
 
 function editMilkIntake(id) {
@@ -1525,7 +1638,8 @@ function saveEditedRecord() {
     item.matId = newMat;
     item.qty = newQty;
     item.price = newPrice;
-    item.total = newQty * newPrice;
+    item.priced = newPrice > 0;
+    item.total = newPrice > 0 ? (newQty * newPrice) : 0;
     item.cur = document.getElementById('editRecCur').value;
     item.pay = document.getElementById('editRecPay').value;
     item.date = newDate;
@@ -2040,13 +2154,18 @@ function getShopBalance() {
 }
 function getSuppliersBalances() {
   const map = {};
-  DB.milkIntakes.filter(m => m.pay === 'credit').forEach(m => {
-    if (!map[m.supplier]) map[m.supplier] = { SYP: 0, USD: 0, kgWeek: 0 };
-    map[m.supplier][m.cur] += m.total;
-    if ((new Date() - new Date(m.date + 'T00:00:00')) / 86400000 <= 7) map[m.supplier].kgWeek += m.qty;
+  DB.milkIntakes.forEach(m => {
+    if (!map[m.supplier]) map[m.supplier] = { SYP: 0, USD: 0, kgWeek: 0, unpricedKg: 0 };
+    const isUnpriced = (m.priced === false) || (!m.price || m.price <= 0);
+    if (isUnpriced) {
+      map[m.supplier].unpricedKg += m.qty;
+    } else if (m.pay === 'credit') {
+      map[m.supplier][m.cur] += m.total;
+    }
+    if ((new Date() - new Date(m.date + 'T00:00:00')) / 86400000 <= 15) map[m.supplier].kgWeek += m.qty;
   });
   DB.payments.filter(p => p.type === 'supplier').forEach(p => {
-    if (!map[p.party]) map[p.party] = { SYP: 0, USD: 0, kgWeek: 0 };
+    if (!map[p.party]) map[p.party] = { SYP: 0, USD: 0, kgWeek: 0, unpricedKg: 0 };
     map[p.party][p.cur] -= p.amount;
   });
   return map;
@@ -2069,6 +2188,8 @@ function populateSelects() {
   const rawOpts = DB.rawMaterials.map(r => `<option value="${r.id}">${r.name}</option>`).join('');
   const prodOpts = DB.products.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
   ['milkMat'].forEach(id => { const el = document.getElementById(id); const v = el.value; el.innerHTML = rawOpts; if (v) el.value = v; });
+  const bMat = document.getElementById('batchSupMat');
+  if (bMat) { const bv = bMat.value; bMat.innerHTML = '<option value="all">كل أنواع الحليب</option>' + rawOpts; if (bv) bMat.value = bv; }
   ['prodMat','starterMat','dirMat','loadMat','distMat'].forEach(id => { const el = document.getElementById(id); const v = el.value; el.innerHTML = prodOpts; if (v) el.value = v; });
 
   const carSel = document.getElementById('activeCar');
@@ -2259,17 +2380,23 @@ function renderAll() {
   document.getElementById('shopBalUSD').textContent = fmt(shopBal.USD);
 
   // Milk & Prod lists
-  document.getElementById('milkList').innerHTML = DB.milkIntakes.slice(0, 15).map(m => `
+  document.getElementById('milkList').innerHTML = DB.milkIntakes.slice(0, 20).map(m => {
+    const isUnpriced = (m.priced === false) || (!m.price || m.price <= 0);
+    const priceTxt = isUnpriced
+      ? `<span class="badge badge-gold">غير مسعّر</span>`
+      : `× ${fmt(m.price)} = <b>${fmt(m.total)} ${m.cur}</b>`;
+    return `
     <div class="list-item">
       <div class="item-main">
         <div class="item-title">${m.supplier} • ${getRaw(m.matId).name}</div>
-        <div class="item-sub num">${m.date} • ${fmt(m.qty)} كغ × ${fmt(m.price)} = <b>${fmt(m.total)} ${m.cur}</b> • ${m.pay === 'cash' ? 'نقدي' : 'آجل'}${m.note ? ' • ' + m.note : ''}</div>
+        <div class="item-sub num">${m.date} • <b>${fmt(m.qty)} كغ</b> ${priceTxt}${m.note ? ' • ' + m.note : ''}</div>
       </div>
       <div style="display:flex;gap:4px;flex-shrink:0;">
         <button class="btn btn-outline btn-sm" onclick="editMilkIntake(${m.id})">تعديل</button>
         <button class="btn btn-danger btn-sm" onclick="deleteMilkIntake(${m.id})">حذف</button>
       </div>
-    </div>`).join('') || '<div class="item-sub">لا توجد توريدات بعد</div>';
+    </div>`;
+  }).join('') || '<div class="item-sub">لا توجد توريدات بعد</div>';
 
   document.getElementById('prodList').innerHTML = DB.productions.slice(0, 12).map(p => `
     <div class="list-item"><div class="item-main"><div class="item-title">${getProd(p.prodId).name}</div><div class="item-sub num">${p.date}${p.price ? ' • السعر: ' + fmt(p.price) + ' ' + (p.cur || 'SYP') : ''}${p.note ? ' • ' + p.note : ''}</div></div>
@@ -2410,9 +2537,19 @@ function renderAll() {
     <div class="item-end num"><b>${fmt(w.amount)} ${w.cur}</b></div></div>`).join('');
 
   const supMap = getSuppliersBalances();
-  document.getElementById('suppliersLedger').innerHTML = Object.entries(supMap).map(([k, v]) => `
-    <div class="list-item"><div class="item-main"><div class="item-title">${k}</div><div class="item-sub num">حليب الأسبوع: ${fmt(v.kgWeek)} كغ</div></div>
-    <div class="item-end num"><b>${fmt(v.SYP)} ل.س</b><br><span style="color:var(--usd);">${fmt(v.USD)} $</span></div></div>`).join('') || '<div class="item-sub">لا توجد ذمم حلابة</div>';
+  document.getElementById('suppliersLedger').innerHTML = Object.entries(supMap).map(([k, v]) => {
+    const safeK = k.replace(/'/g, "\\'");
+    const unpBadge = v.unpricedKg > 0 ? `<span class="badge badge-gold num">غير مسعّر: ${fmt(v.unpricedKg)} كغ</span>` : '';
+    return `
+    <div class="list-item" style="cursor:pointer;" onclick="selectSupplierForAction('${safeK}')">
+      <div class="item-main">
+        <div class="item-title">${k} ${unpBadge}</div>
+        <div class="item-sub num">توريد آخر 15 يوم: ${fmt(v.kgWeek)} كغ • اضغط لاختياره للتسعير أو الدفع</div>
+      </div>
+      <div class="item-end num"><b>${fmt(v.SYP)} ل.س</b>${v.USD ? `<br><span style="color:var(--usd);">${fmt(v.USD)} $</span>` : ''}</div>
+    </div>`;
+  }).join('') || '<div class="item-sub">لا توجد ذمم حلابة</div>';
+  updateBatchPreview();
 
   const custMap = getCustomersBalances();
   document.getElementById('customersLedger').innerHTML = Object.entries(custMap).map(([k, v]) => {

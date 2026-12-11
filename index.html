@@ -398,6 +398,7 @@
   <section id="sec-factory" class="section">
     <div class="subtabs">
       <button class="subtab active" onclick="switchSub('factory','milk',this)">استلام الحليب</button>
+      <button class="subtab" onclick="switchSub('factory','suppliers',this)">ذمم الحلابة</button>
       <button class="subtab" onclick="switchSub('factory','prod',this)">التصنيع</button>
       <button class="subtab" onclick="switchSub('factory','fridge',this)">البراد والتخثير</button>
       <button class="subtab" onclick="switchSub('factory','direct',this)">مبيع المعمل</button>
@@ -427,6 +428,90 @@
       <div class="card">
         <div class="card-head"><div class="card-title">آخر التوريدات</div></div>
         <div id="milkList"></div>
+      </div>
+    </div>
+
+    <div id="sub-factory-suppliers" class="hidden">
+      <div class="card" style="padding:12px;">
+        <div class="card-head" style="margin-bottom:8px;">
+          <div class="card-title">اختر الحلّاب لتصفية حسابه</div>
+          <button class="btn btn-outline btn-sm" onclick="shareSuppliersWeeklyWA()">كشف الكل</button>
+        </div>
+        <div id="supplierTabs" class="subtabs" style="margin-bottom:0;"></div>
+      </div>
+
+      <div id="supplierEmptyState" class="card hidden">
+        <div class="item-sub" style="text-align:center;padding:12px 0;">لا يوجد حلّابون مسجلون بعد. سجّل توريد حليب من قسم "المعمل" ليظهر تبويب الحلّاب هنا.</div>
+      </div>
+
+      <div id="supplierWorkspace" class="hidden">
+        <!-- Supplier KPIs -->
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title" id="activeSupTitle">حساب الحلّاب</div>
+            <button class="btn btn-outline btn-sm" onclick="shareActiveSupplierWA()">كشف واتساب</button>
+          </div>
+          <div class="grid-2">
+            <div class="kpi" style="border-color:var(--gold);background:var(--gold-light);">
+              <div class="kpi-label">إجمالي الحليب غير المسعّر</div>
+              <div class="kpi-val num" style="color:var(--gold);" id="activeSupUnpricedKg">0 كغ</div>
+              <div class="kpi-sub num" id="activeSupTotalKg">إجمالي آخر 15 يوم: 0 كغ</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">الرصيد المستحق له (علينا)</div>
+              <div class="kpi-val num" style="color:var(--primary);" id="activeSupBalSYP">0 ل.س</div>
+              <div class="kpi-sub num" style="color:var(--usd);" id="activeSupBalUSD">0 $</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bulk Pricing for Active Supplier -->
+        <div class="card" style="border-color:var(--gold);">
+          <div class="card-head">
+            <div class="card-title">تسعير جماعي للكمية المجمّعة</div>
+            <span class="badge badge-gold">1 و 15 الشهر</span>
+          </div>
+          <div class="subtabs" style="margin-bottom:8px;">
+            <button class="subtab active" id="btnHalfAll" onclick="setBatchRange('all',this)">كل غير المسعّر</button>
+            <button class="subtab" onclick="setBatchRange('h1',this)">1 – 15 الشهر</button>
+            <button class="subtab" onclick="setBatchRange('h2',this)">16 – آخر الشهر</button>
+          </div>
+          <div class="form-row">
+            <div><label>من تاريخ</label><input id="batchFrom" type="date" onchange="updateBatchPreview()" /></div>
+            <div><label>إلى تاريخ</label><input id="batchTo" type="date" onchange="updateBatchPreview()" /></div>
+          </div>
+          <div class="form-group">
+            <label>نوع الحليب</label>
+            <select id="batchSupMat" onchange="updateBatchPreview()"></select>
+          </div>
+          <div class="kpi" style="margin-bottom:8px;">
+            <div class="kpi-label">الكمية المجمّعة للتسعير</div>
+            <div class="kpi-val num" style="color:var(--gold);" id="batchQtyPreview">0 كغ (0 توريدات)</div>
+            <div class="kpi-sub num" id="batchTotalPreview">الإجمالي بعد التسعير: 0</div>
+          </div>
+          <div class="form-row">
+            <div><label>سعر الكيلو المتفق عليه</label><input id="batchMilkPrice" type="number" step="0.01" placeholder="أدخل السعر" oninput="updateBatchPreview()" /></div>
+            <div><label>العملة</label><select id="batchMilkCur" onchange="updateBatchPreview()"><option value="SYP">ليرة سورية (SYP)</option><option value="USD">دولار (USD)</option></select></div>
+          </div>
+          <button class="btn btn-gold" style="width:100%;" onclick="applyBatchMilkPrice()">اعتماد التسعير الجماعي وإضافته للرصيد</button>
+        </div>
+
+        <!-- Payment to Active Supplier -->
+        <div class="card">
+          <div class="card-head"><div class="card-title">تسديد دفعة لهذا الحلّاب</div></div>
+          <div class="form-row">
+            <div><label>المبلغ المسدّد</label><input id="supPayAmt" type="number" placeholder="0" /></div>
+            <div><label>العملة</label><select id="supPayCur"><option value="SYP">ليرة سورية</option><option value="USD">دولار</option></select></div>
+          </div>
+          <div class="form-group"><label>التاريخ</label><input id="supPayDate" type="date" class="date-input" /></div>
+          <button class="btn btn-primary" onclick="paySupplier()">تسجيل دفعة للحلّاب</button>
+        </div>
+
+        <!-- Supplier History (Deliveries & Payments) -->
+        <div class="card">
+          <div class="card-head"><div class="card-title">سجل توريدات ودفعات هذا الحلّاب</div></div>
+          <div id="activeSupHistory"></div>
+        </div>
       </div>
     </div>
 
@@ -645,7 +730,6 @@
   <section id="sec-shop" class="section">
     <div class="subtabs">
       <button class="subtab active" onclick="switchSub('shop','store',this)">الدكان والأخوة</button>
-      <button class="subtab" onclick="switchSub('shop','suppliers',this)">ذمم الحلابة</button>
       <button class="subtab" onclick="switchSub('shop','customers',this)">ذمم الزبائن</button>
     </div>
 
@@ -688,90 +772,6 @@
         <div class="form-group"><label>التاريخ</label><input id="broDate" type="date" class="date-input" /></div>
         <button class="btn btn-gold" style="width:100%;" onclick="addBroWithdrawal()">تسجيل سحب مصروف</button>
         <div id="broWithdrawList" style="margin-top:10px;"></div>
-      </div>
-    </div>
-
-    <div id="sub-shop-suppliers" class="hidden">
-      <div class="card" style="padding:12px;">
-        <div class="card-head" style="margin-bottom:8px;">
-          <div class="card-title">اختر الحلّاب لتصفية حسابه</div>
-          <button class="btn btn-outline btn-sm" onclick="shareSuppliersWeeklyWA()">كشف الكل</button>
-        </div>
-        <div id="supplierTabs" class="subtabs" style="margin-bottom:0;"></div>
-      </div>
-
-      <div id="supplierEmptyState" class="card hidden">
-        <div class="item-sub" style="text-align:center;padding:12px 0;">لا يوجد حلّابون مسجلون بعد. سجّل توريد حليب من قسم "المعمل" ليظهر تبويب الحلّاب هنا.</div>
-      </div>
-
-      <div id="supplierWorkspace" class="hidden">
-        <!-- Supplier KPIs -->
-        <div class="card">
-          <div class="card-head">
-            <div class="card-title" id="activeSupTitle">حساب الحلّاب</div>
-            <button class="btn btn-outline btn-sm" onclick="shareActiveSupplierWA()">كشف واتساب</button>
-          </div>
-          <div class="grid-2">
-            <div class="kpi" style="border-color:var(--gold);background:var(--gold-light);">
-              <div class="kpi-label">إجمالي الحليب غير المسعّر</div>
-              <div class="kpi-val num" style="color:var(--gold);" id="activeSupUnpricedKg">0 كغ</div>
-              <div class="kpi-sub num" id="activeSupTotalKg">إجمالي آخر 15 يوم: 0 كغ</div>
-            </div>
-            <div class="kpi">
-              <div class="kpi-label">الرصيد المستحق له (علينا)</div>
-              <div class="kpi-val num" style="color:var(--primary);" id="activeSupBalSYP">0 ل.س</div>
-              <div class="kpi-sub num" style="color:var(--usd);" id="activeSupBalUSD">0 $</div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Bulk Pricing for Active Supplier -->
-        <div class="card" style="border-color:var(--gold);">
-          <div class="card-head">
-            <div class="card-title">تسعير جماعي للكمية المجمّعة</div>
-            <span class="badge badge-gold">1 و 15 الشهر</span>
-          </div>
-          <div class="subtabs" style="margin-bottom:8px;">
-            <button class="subtab active" id="btnHalfAll" onclick="setBatchRange('all',this)">كل غير المسعّر</button>
-            <button class="subtab" onclick="setBatchRange('h1',this)">1 – 15 الشهر</button>
-            <button class="subtab" onclick="setBatchRange('h2',this)">16 – آخر الشهر</button>
-          </div>
-          <div class="form-row">
-            <div><label>من تاريخ</label><input id="batchFrom" type="date" onchange="updateBatchPreview()" /></div>
-            <div><label>إلى تاريخ</label><input id="batchTo" type="date" onchange="updateBatchPreview()" /></div>
-          </div>
-          <div class="form-group">
-            <label>نوع الحليب</label>
-            <select id="batchSupMat" onchange="updateBatchPreview()"></select>
-          </div>
-          <div class="kpi" style="margin-bottom:8px;">
-            <div class="kpi-label">الكمية المجمّعة للتسعير</div>
-            <div class="kpi-val num" style="color:var(--gold);" id="batchQtyPreview">0 كغ (0 توريدات)</div>
-            <div class="kpi-sub num" id="batchTotalPreview">الإجمالي بعد التسعير: 0</div>
-          </div>
-          <div class="form-row">
-            <div><label>سعر الكيلو المتفق عليه</label><input id="batchMilkPrice" type="number" step="0.01" placeholder="أدخل السعر" oninput="updateBatchPreview()" /></div>
-            <div><label>العملة</label><select id="batchMilkCur" onchange="updateBatchPreview()"><option value="SYP">ليرة سورية (SYP)</option><option value="USD">دولار (USD)</option></select></div>
-          </div>
-          <button class="btn btn-gold" style="width:100%;" onclick="applyBatchMilkPrice()">اعتماد التسعير الجماعي وإضافته للرصيد</button>
-        </div>
-
-        <!-- Payment to Active Supplier -->
-        <div class="card">
-          <div class="card-head"><div class="card-title">تسديد دفعة لهذا الحلّاب</div></div>
-          <div class="form-row">
-            <div><label>المبلغ المسدّد</label><input id="supPayAmt" type="number" placeholder="0" /></div>
-            <div><label>العملة</label><select id="supPayCur"><option value="SYP">ليرة سورية</option><option value="USD">دولار</option></select></div>
-          </div>
-          <div class="form-group"><label>التاريخ</label><input id="supPayDate" type="date" class="date-input" /></div>
-          <button class="btn btn-primary" onclick="paySupplier()">تسجيل دفعة للحلّاب</button>
-        </div>
-
-        <!-- Supplier History (Deliveries & Payments) -->
-        <div class="card">
-          <div class="card-head"><div class="card-title">سجل توريدات ودفعات هذا الحلّاب</div></div>
-          <div id="activeSupHistory"></div>
-        </div>
       </div>
     </div>
 

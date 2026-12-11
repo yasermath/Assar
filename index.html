@@ -733,32 +733,53 @@
   <section id="sec-reports" class="section">
     <div class="card">
       <div class="card-head">
-        <div class="card-title">التقارير وتوزيع الأرباح</div>
-        <div style="display:flex;gap:6px;">
+        <div class="card-title">التقارير الشاملة والأرباح</div>
+        <div class="no-print" style="display:flex;gap:6px;">
           <button class="btn btn-outline btn-sm" onclick="window.print()">PDF</button>
           <button class="btn btn-outline btn-sm" onclick="exportCSV()">Excel</button>
           <button class="btn btn-outline btn-sm" onclick="shareReportWA()">واتساب</button>
         </div>
       </div>
-      <div class="subtabs" style="margin-bottom:8px;">
+      <div class="subtabs no-print" style="margin-bottom:8px;">
         <button class="subtab active" onclick="setReportPeriod('day',this)">يومي</button>
         <button class="subtab" onclick="setReportPeriod('week',this)">أسبوعي</button>
         <button class="subtab" onclick="setReportPeriod('month',this)">شهري</button>
         <button class="subtab" onclick="setReportPeriod('year',this)">سنوي</button>
+        <button class="subtab" onclick="setReportPeriod('custom',this)">فترة مخصصة</button>
       </div>
-      <div class="form-row">
+      <div id="customRangeRow" class="form-row hidden no-print" style="margin-bottom:8px;">
+        <div><label>من تاريخ</label><input id="repFrom" type="date" class="date-input" onchange="renderReports()" /></div>
+        <div><label>إلى تاريخ</label><input id="repTo" type="date" class="date-input" onchange="renderReports()" /></div>
+      </div>
+      <div class="form-row no-print">
         <div><label>نسبة الشريك (2) % (إدخال يدوي)</label><input id="p2PctInput" type="number" min="0" max="100" step="0.5" onchange="updateP2Pct(this.value)" /></div>
         <div><label>نسبة الشريك (1) بالسمنة</label><input value="50%" disabled /></div>
       </div>
+      <div id="reportPeriodLabel" style="font-size:11px;color:var(--muted);margin-top:4px;"></div>
     </div>
 
     <div class="card">
-      <div class="card-head"><div class="card-title">ملخص الأرباح والمبيعات</div></div>
+      <div class="card-head"><div class="card-title">1. ملخص المبيعات والأرباح (قائمة الدخل)</div></div>
       <div id="reportSummaryBox"></div>
     </div>
 
     <div class="card">
-      <div class="card-head"><div class="card-title">توزيع حصص الشركاء والأخوة الثلاثة</div></div>
+      <div class="card-head"><div class="card-title">2. كم بعنا؟ (تفصيل المبيعات حسب المنتج)</div></div>
+      <div id="reportProductsBox"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><div class="card-title">3. تفصيل المبيعات حسب القنوات (نقدي / آجل)</div></div>
+      <div id="reportChannelsBox"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><div class="card-title">4. تفصيل التكاليف والمصاريف</div></div>
+      <div id="reportCostsBox"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><div class="card-title">5. توزيع صافي الأرباح (الشركاء والأخوة)</div></div>
       <div id="partnersDistBox"></div>
     </div>
   </section>
@@ -1072,6 +1093,44 @@ function addMilkIntake() {
   document.getElementById('milkQty').value = '';
   document.getElementById('milkNote').value = '';
   toast('تم تسجيل توريد الحليب');
+  renderAll();
+}
+
+function editMilkIntake(id) {
+  const item = DB.milkIntakes.find(m => m.id === id);
+  if (!item) return;
+  const newQtyStr = prompt(`تعديل الكمية (كغ) لتوريد "${item.supplier}" (${getRaw(item.matId).name}):`, item.qty);
+  if (newQtyStr === null) return;
+  const newQty = parseFloat(newQtyStr);
+  if (isNaN(newQty) || newQty <= 0) return toast('أدخل كمية صحيحة أكبر من صفر');
+
+  const newPriceStr = prompt(`تعديل سعر الكيلو (${item.cur}):`, item.price);
+  if (newPriceStr === null) return;
+  const newPrice = parseFloat(newPriceStr);
+  if (isNaN(newPrice) || newPrice < 0) return toast('أدخل سعراً صحيحاً');
+
+  const newDate = prompt('تعديل التاريخ (YYYY-MM-DD):', item.date);
+  if (newDate !== null && /^\d{4}-\d{2}-\d{2}$/.test(newDate.trim())) {
+    item.date = newDate.trim();
+  }
+
+  item.qty = newQty;
+  item.price = newPrice;
+  item.total = newQty * newPrice;
+  DB.lastPrices['sup|' + item.supplier + '|' + item.matId] = newPrice;
+  saveDB();
+  toast('تم تعديل توريد الحليب وتحديث الحسابات');
+  renderAll();
+}
+
+function deleteMilkIntake(id) {
+  const idx = DB.milkIntakes.findIndex(m => m.id === id);
+  if (idx === -1) return;
+  const item = DB.milkIntakes[idx];
+  if (!confirm(`حذف توريد "${item.supplier}" (${fmt(item.qty)} كغ ${getRaw(item.matId).name})؟`)) return;
+  DB.milkIntakes.splice(idx, 1);
+  saveDB();
+  toast('تم حذف التوريد وتحديث ذمة الحلّاب');
   renderAll();
 }
 
@@ -1394,6 +1453,7 @@ function setReportPeriod(p, btn) {
   reportPeriod = p;
   btn.parentElement.querySelectorAll('.subtab').forEach(b => b.classList.remove('active'));
   btn.classList.add('active');
+  document.getElementById('customRangeRow').classList.toggle('hidden', p !== 'custom');
   renderReports();
 }
 function updateP2Pct(v) {
@@ -1401,13 +1461,29 @@ function updateP2Pct(v) {
   saveDB(); renderReports();
 }
 function inPeriod(dateStr) {
+  if (!dateStr) return false;
   const now = new Date();
   const d = new Date(dateStr + 'T00:00:00');
   const diffDays = (now - d) / 86400000;
   if (reportPeriod === 'day') return dateStr === todayStr();
-  if (reportPeriod === 'week') return diffDays <= 7;
+  if (reportPeriod === 'week') return diffDays >= -0.5 && diffDays <= 7;
   if (reportPeriod === 'month') return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
-  return d.getFullYear() === now.getFullYear();
+  if (reportPeriod === 'year') return d.getFullYear() === now.getFullYear();
+  if (reportPeriod === 'custom') {
+    const f = document.getElementById('repFrom')?.value || '2000-01-01';
+    const t = document.getElementById('repTo')?.value || '2099-12-31';
+    return dateStr >= f && dateStr <= t;
+  }
+  return true;
+}
+function periodTitleAr() {
+  if (reportPeriod === 'day') return 'تقرير اليوم (' + todayStr() + ')';
+  if (reportPeriod === 'week') return 'تقرير آخر 7 أيام';
+  if (reportPeriod === 'month') return 'التقرير الشهري';
+  if (reportPeriod === 'year') return 'التقرير السنوي';
+  const f = document.getElementById('repFrom')?.value || '';
+  const t = document.getElementById('repTo')?.value || '';
+  return `تقرير الفترة من ${f} إلى ${t}`;
 }
 
 function calcFinancials(cur) {
@@ -1553,7 +1629,20 @@ function shareSuppliersWeeklyWA() {
 }
 function shareReportWA() {
   const fS = calcFinancials('SYP'), fU = calcFinancials('USD');
-  openWA(`📈 تقرير الأرباح (${reportPeriod})\nصافي ل.س: ${fmt(fS.totalNetBeforePartners)} | حصة ${DB.settings.partner1Name}: ${fmt(fS.p1Share)} | حصة ${DB.settings.partner2Name}: ${fmt(fS.p2Share)}\nصافي $: ${fmt(fU.totalNetBeforePartners)} | حصة ${DB.settings.partner1Name}: ${fmt(fU.p1Share)} | حصة ${DB.settings.partner2Name}: ${fmt(fU.p2Share)}`);
+  const s = DB.settings;
+  let txt = `📊 ${periodTitleAr()} - معمل الألبان والأجبان\n`;
+  txt += `━━━━━━━━━━━━\n`;
+  txt += `💵 المبيعات:\n• ل.س: ${fmt(fS.totalSales)} | $: ${fmt(fU.totalSales)}\n`;
+  txt += `📉 التكاليف والمصاريف:\n• ل.س: ${fmt(fS.milkCost + fS.expTotal)} | $: ${fmt(fU.milkCost + fU.expTotal)}\n`;
+  txt += `✅ صافي الربح:\n• ل.س: ${fmt(fS.totalNetBeforePartners)} | $: ${fmt(fU.totalNetBeforePartners)}\n`;
+  txt += `━━━━━━━━━━━━\n`;
+  txt += `🤝 توزيع الحصص:\n`;
+  txt += `• ${s.partner1Name}: ${fmt(fS.p1Share)} ل.س | ${fmt(fU.p1Share)} $\n`;
+  txt += `• ${s.partner2Name} (${s.partner2Pct}%): ${fmt(fS.p2Share)} ل.س | ${fmt(fU.p2Share)} $\n`;
+  s.brothers.forEach((b, i) => {
+    txt += `• ${b} (صافي بعد السحب): ${fmt(fS.perBrother - fS.broDraws[i])} ل.س | ${fmt(fU.perBrother - fU.broDraws[i])} $\n`;
+  });
+  openWA(txt);
 }
 
 /* Balances Helpers */
@@ -1610,24 +1699,139 @@ function populateSelects() {
 
 function renderReports() {
   document.getElementById('p2PctInput').value = DB.settings.partner2Pct;
+  document.getElementById('reportPeriodLabel').textContent = periodTitleAr();
   const fS = calcFinancials('SYP'), fU = calcFinancials('USD');
+  const marginSYP = fS.totalSales > 0 ? Math.round((fS.totalNetBeforePartners / fS.totalSales) * 100) : 0;
+  const marginUSD = fU.totalSales > 0 ? Math.round((fU.totalNetBeforePartners / fU.totalSales) * 100) : 0;
+
+  // 1. Income Statement Summary
   document.getElementById('reportSummaryBox').innerHTML = `
     <div class="grid-2">
-      <div class="kpi"><div class="kpi-label">المبيعات (ل.س)</div><div class="kpi-val num">${fmt(fS.totalSales)}</div><div class="kpi-sub">السمنة: ${fmt(fS.gheeSales)}</div></div>
-      <div class="kpi"><div class="kpi-label">المبيعات ($)</div><div class="kpi-val num" style="color:var(--usd);">${fmt(fU.totalSales)}</div><div class="kpi-sub">السمنة: ${fmt(fU.gheeSales)}</div></div>
-      <div class="kpi"><div class="kpi-label">تكلفة الحليب + المصاريف (ل.س)</div><div class="kpi-val num" style="color:var(--danger);">${fmt(fS.milkCost + fS.expTotal)}</div></div>
-      <div class="kpi"><div class="kpi-label">تكلفة الحليب + المصاريف ($)</div><div class="kpi-val num" style="color:var(--danger);">${fmt(fU.milkCost + fU.expTotal)}</div></div>
-      <div class="kpi"><div class="kpi-label">صافي الربح الكلي (ل.س)</div><div class="kpi-val num" style="color:var(--primary);">${fmt(fS.totalNetBeforePartners)}</div></div>
-      <div class="kpi"><div class="kpi-label">صافي الربح الكلي ($)</div><div class="kpi-val num" style="color:var(--usd);">${fmt(fU.totalNetBeforePartners)}</div></div>
+      <div class="kpi">
+        <div class="kpi-label">إجمالي المبيعات (ل.س)</div>
+        <div class="kpi-val num" style="color:var(--primary);">${fmt(fS.totalSales)}</div>
+        <div class="kpi-sub">السمنة: ${fmt(fS.gheeSales)}</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">إجمالي المبيعات ($)</div>
+        <div class="kpi-val num" style="color:var(--usd);">${fmt(fU.totalSales)}</div>
+        <div class="kpi-sub">السمنة: ${fmt(fU.gheeSales)}</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">الحليب + المصاريف (ل.س)</div>
+        <div class="kpi-val num" style="color:var(--danger);">${fmt(fS.milkCost + fS.expTotal)}</div>
+        <div class="kpi-sub">حليب: ${fmt(fS.milkCost)} | مصاريف: ${fmt(fS.expTotal)}</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">الحليب + المصاريف ($)</div>
+        <div class="kpi-val num" style="color:var(--danger);">${fmt(fU.milkCost + fU.expTotal)}</div>
+        <div class="kpi-sub">حليب: ${fmt(fU.milkCost)} | مصاريف: ${fmt(fU.expTotal)}</div>
+      </div>
+      <div class="kpi" style="border-color:var(--primary);background:var(--primary-light);">
+        <div class="kpi-label">صافي الربح (ل.س)</div>
+        <div class="kpi-val num" style="color:var(--primary);">${fmt(fS.totalNetBeforePartners)}</div>
+        <div class="kpi-sub">هامش الربح: ${marginSYP}%</div>
+      </div>
+      <div class="kpi" style="border-color:var(--usd);background:var(--usd-light);">
+        <div class="kpi-label">صافي الربح ($)</div>
+        <div class="kpi-val num" style="color:var(--usd);">${fmt(fU.totalNetBeforePartners)}</div>
+        <div class="kpi-sub">هامش الربح: ${marginUSD}%</div>
+      </div>
     </div>`;
 
+  // 2. Sales Breakdown by Product ("كم بعنا؟")
+  const periodSales = DB.sales.filter(s => inPeriod(s.date) && s.channel !== 'damaged' && s.channel !== 'return_fridge');
+  const prodMap = {};
+  let totalQtySold = 0;
+  periodSales.forEach(s => {
+    if (!prodMap[s.prodId]) prodMap[s.prodId] = { qty: 0, SYP: 0, USD: 0 };
+    prodMap[s.prodId].qty += s.qty;
+    prodMap[s.prodId][s.cur] += s.total;
+    totalQtySold += s.qty;
+  });
+  const prodEntries = Object.entries(prodMap).sort((a, b) => (b[1].SYP + b[1].USD * 10000) - (a[1].SYP + a[1].USD * 10000));
+  document.getElementById('reportProductsBox').innerHTML = prodEntries.length ? (
+    `<div class="kpi" style="margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;">
+      <span class="kpi-label" style="margin:0;">إجمالي الكميات المباعة (${prodEntries.length} أصناف)</span>
+      <b class="num" style="color:var(--primary);">${fmt(totalQtySold)} قطعة / كغ</b>
+    </div>` +
+    prodEntries.map(([id, v]) => `
+      <div class="list-item">
+        <div class="item-main">
+          <div class="item-title">${getProd(id).name}</div>
+          <div class="item-sub num">الكمية المباعة: <b>${fmt(v.qty)}</b> ${getProd(id).unit}</div>
+        </div>
+        <div class="item-end num">
+          ${v.SYP ? `<b>${fmt(v.SYP)}</b> ل.س` : ''}
+          ${v.SYP && v.USD ? '<br>' : ''}
+          ${v.USD ? `<span style="color:var(--usd);"><b>${fmt(v.USD)}</b> $</span>` : ''}
+        </div>
+      </div>`).join('')
+  ) : '<div class="item-sub">لا توجد مبيعات مسجلة في هذه الفترة</div>';
+
+  // 3. Sales by Channel & Payment Type (Cash vs Credit)
+  const chNames = {
+    direct_factory: 'مبيع مباشر من المعمل',
+    qarisheh: 'معامل القريشة',
+    fridge_ext: 'البرادات الخارجية',
+    shop: 'الدكان (' + DB.settings.shopManager + ')',
+    direct_car: 'مبيع مباشر من السيارة'
+  };
+  const chMap = {};
+  let cashSYP = 0, creditSYP = 0, cashUSD = 0, creditUSD = 0;
+  periodSales.forEach(s => {
+    const k = s.channel || 'direct_car';
+    if (!chMap[k]) chMap[k] = { SYP: 0, USD: 0, count: 0 };
+    chMap[k][s.cur] += s.total;
+    chMap[k].count += 1;
+    if (s.pay === 'cash') { if (s.cur === 'SYP') cashSYP += s.total; else cashUSD += s.total; }
+    else { if (s.cur === 'SYP') creditSYP += s.total; else creditUSD += s.total; }
+  });
+  document.getElementById('reportChannelsBox').innerHTML = `
+    <div class="grid-2" style="margin-bottom:10px;">
+      <div class="kpi"><div class="kpi-label">نقدي (كاش)</div><div class="kpi-val num" style="color:var(--primary);font-size:14px;">${fmt(cashSYP)} ل.س</div><div class="kpi-sub num">${fmt(cashUSD)} $</div></div>
+      <div class="kpi"><div class="kpi-label">آجل (ذمم / دكان)</div><div class="kpi-val num" style="color:var(--gold);font-size:14px;">${fmt(creditSYP)} ل.س</div><div class="kpi-sub num">${fmt(creditUSD)} $</div></div>
+    </div>` +
+    (Object.entries(chMap).map(([k, v]) => `
+      <div class="list-item">
+        <div class="item-main"><div class="item-title">${chNames[k] || k}</div><div class="item-sub num">${v.count} عملية</div></div>
+        <div class="item-end num"><b>${fmt(v.SYP)}</b> ل.س${v.USD ? `<br><span style="color:var(--usd);">${fmt(v.USD)} $</span>` : ''}</div>
+      </div>`).join('') || '<div class="item-sub">لا توجد مبيعات في هذه الفترة</div>');
+
+  // 4. Costs & Expenses Breakdown
+  const catNames = {
+    factory: 'مصاريف المعمل',
+    car: 'مصاريف السيارات',
+    shop: 'مصاريف الدكان',
+    containers: 'فوارغ (سطول / تنك)',
+    ghee: 'مصاريف السمنة فقط'
+  };
+  const expMap = {};
+  DB.expenses.filter(e => inPeriod(e.date)).forEach(e => {
+    if (!expMap[e.cat]) expMap[e.cat] = { SYP: 0, USD: 0 };
+    expMap[e.cat][e.cur] += e.amount;
+  });
+  const milkKgPeriod = DB.milkIntakes.filter(m => inPeriod(m.date)).reduce((a, b) => a + b.qty, 0);
+  document.getElementById('reportCostsBox').innerHTML = `
+    <div class="list-item">
+      <div class="item-main"><div class="item-title">مشتريات الحليب والبودرة</div><div class="item-sub num">إجمالي الكمية: ${fmt(milkKgPeriod)} كغ</div></div>
+      <div class="item-end num" style="color:var(--danger);"><b>${fmt(fS.milkCost)}</b> ل.س${fU.milkCost ? `<br>${fmt(fU.milkCost)} $` : ''}</div>
+    </div>` +
+    Object.entries(expMap).map(([k, v]) => `
+      <div class="list-item">
+        <div class="item-main"><div class="item-title">${catNames[k] || k}</div></div>
+        <div class="item-end num" style="color:var(--danger);"><b>${fmt(v.SYP)}</b> ل.س${v.USD ? `<br>${fmt(v.USD)} $` : ''}</div>
+      </div>`).join('');
+
+  // 5. Partners & Brothers Distribution
   const s = DB.settings;
   document.getElementById('partnersDistBox').innerHTML = `
-    <div class="list-item"><div class="item-main"><div class="item-title">${s.partner1Name} (50% سمنة)</div></div><div class="item-end num"><b>${fmt(fS.p1Share)}</b> ل.س<br><span style="color:var(--usd);">${fmt(fU.p1Share)} $</span></div></div>
-    <div class="list-item"><div class="item-main"><div class="item-title">${s.partner2Name} (${s.partner2Pct}% شامل)</div></div><div class="item-end num"><b>${fmt(fS.p2Share)}</b> ل.س<br><span style="color:var(--usd);">${fmt(fU.p2Share)} $</span></div></div>
+    <div class="list-item"><div class="item-main"><div class="item-title">${s.partner1Name} (50% من صافي السمنة)</div><div class="item-sub num">صافي السمنة: ${fmt(fS.gheeNet)} ل.س | ${fmt(fU.gheeNet)} $</div></div><div class="item-end num"><b>${fmt(fS.p1Share)}</b> ل.س<br><span style="color:var(--usd);">${fmt(fU.p1Share)} $</span></div></div>
+    <div class="list-item"><div class="item-main"><div class="item-title">${s.partner2Name} (${s.partner2Pct}% شامل بعد الشريك 1)</div></div><div class="item-end num"><b>${fmt(fS.p2Share)}</b> ل.س<br><span style="color:var(--usd);">${fmt(fU.p2Share)} $</span></div></div>
+    <div class="list-item" style="background:var(--surface-2);padding:8px;border-radius:10px;margin:6px 0;"><div class="item-main"><div class="item-title">صافي حصة الأخوة الثلاثة معاً</div><div class="item-sub num">حصة كل أخ قبل السحب: ${fmt(fS.perBrother)} ل.س | ${fmt(fU.perBrother)} $</div></div><div class="item-end num"><b style="color:var(--primary);">${fmt(fS.brothersPool)}</b> ل.س<br><span style="color:var(--usd);">${fmt(fU.brothersPool)} $</span></div></div>
     ${s.brothers.map((b, i) => `
       <div class="list-item">
-        <div class="item-main"><div class="item-title">${b}</div><div class="item-sub num">مسحوبات: ${fmt(fS.broDraws[i])} ل.س | ${fmt(fU.broDraws[i])} $</div></div>
+        <div class="item-main"><div class="item-title">${b} (الصافي المتبقي له)</div><div class="item-sub num">مسحوبات: ${fmt(fS.broDraws[i])} ل.س | ${fmt(fU.broDraws[i])} $</div></div>
         <div class="item-end num"><b style="color:var(--primary);">${fmt(fS.perBrother - fS.broDraws[i])}</b> ل.س<br><span style="color:var(--usd);">${fmt(fU.perBrother - fU.broDraws[i])} $</span></div>
       </div>`).join('')}
   `;
@@ -1670,9 +1874,17 @@ function renderAll() {
   document.getElementById('shopBalUSD').textContent = fmt(shopBal.USD);
 
   // Milk & Prod lists
-  document.getElementById('milkList').innerHTML = DB.milkIntakes.slice(0, 10).map(m => `
-    <div class="list-item"><div class="item-main"><div class="item-title">${m.supplier} • ${getRaw(m.matId).name}</div><div class="item-sub">${m.date} • ${m.pay === 'cash' ? 'نقدي' : 'آجل'} ${m.note ? '• ' + m.note : ''}</div></div>
-    <div class="item-end num"><b>${fmt(m.qty)} كغ</b><br><span style="font-size:11px;color:var(--muted);">${fmt(m.total)} ${m.cur}</span></div></div>`).join('') || '<div class="item-sub">لا توجد توريدات بعد</div>';
+  document.getElementById('milkList').innerHTML = DB.milkIntakes.slice(0, 15).map(m => `
+    <div class="list-item">
+      <div class="item-main">
+        <div class="item-title">${m.supplier} • ${getRaw(m.matId).name}</div>
+        <div class="item-sub num">${m.date} • ${fmt(m.qty)} كغ × ${fmt(m.price)} = <b>${fmt(m.total)} ${m.cur}</b> • ${m.pay === 'cash' ? 'نقدي' : 'آجل'}${m.note ? ' • ' + m.note : ''}</div>
+      </div>
+      <div style="display:flex;gap:4px;flex-shrink:0;">
+        <button class="btn btn-outline btn-sm" onclick="editMilkIntake(${m.id})">تعديل</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteMilkIntake(${m.id})">حذف</button>
+      </div>
+    </div>`).join('') || '<div class="item-sub">لا توجد توريدات بعد</div>';
 
   document.getElementById('prodList').innerHTML = DB.productions.slice(0, 12).map(p => `
     <div class="list-item"><div class="item-main"><div class="item-title">${getProd(p.prodId).name}</div><div class="item-sub num">${p.date}${p.price ? ' • السعر: ' + fmt(p.price) + ' ' + (p.cur || 'SYP') : ''}${p.note ? ' • ' + p.note : ''}</div></div>

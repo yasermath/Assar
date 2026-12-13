@@ -618,7 +618,13 @@
         </div>
         <div class="form-row">
           <div><label>المنتج</label><select id="loadMat"></select></div>
-          <div><label>الكمية</label><input id="loadQty" type="number" step="0.1" placeholder="0" /></div>
+          <div>
+            <label>الكمية</label>
+            <div style="display:flex;gap:6px;">
+              <input id="loadQty" type="number" step="0.1" placeholder="0" />
+              <button type="button" class="btn btn-outline btn-sm" style="height:42px;white-space:nowrap;flex-shrink:0;" onclick="setLoadMax()">الحد الأقصى</button>
+            </div>
+          </div>
         </div>
         <div class="form-group"><label>التاريخ</label><input id="loadDate" type="date" class="date-input" /></div>
         <button class="btn btn-primary" onclick="loadToCar()">تحميل للسيارة</button>
@@ -1606,12 +1612,23 @@ function addDirectSale() {
 }
 
 /* Vehicles Actions */
+function setLoadMax() {
+  const prodId = document.getElementById('loadMat').value;
+  const avail = DB.fridge[prodId] || 0;
+  if (avail <= 0) return toast('لا توجد كمية متوفرة من هذا الصنف في براد المعمل');
+  document.getElementById('loadQty').value = avail;
+}
+
 function loadToCar() {
   const car = document.getElementById('activeCar').value;
   const prodId = document.getElementById('loadMat').value;
   const qty = parseFloat(document.getElementById('loadQty').value);
   if (!qty || qty <= 0) return toast('أدخل الكمية');
-  DB.fridge[prodId] = Math.max(0, (DB.fridge[prodId] || 0) - qty);
+  const avail = DB.fridge[prodId] || 0;
+  if (qty > avail + 0.0001) {
+    return toast(`لا يمكن تحميل أكثر من المتوفر بالمعمل! المتوفر بالبراد: ${fmt(avail)} ${getProd(prodId).unit}`);
+  }
+  DB.fridge[prodId] = Math.max(0, avail - qty);
   DB.cars[car][prodId] = (DB.cars[car][prodId] || 0) + qty;
   const date = document.getElementById('loadDate').value || todayStr();
   DB.carLoads.unshift({ id: Date.now(), date, car, prodId, qty });
@@ -1624,13 +1641,18 @@ function loadToCar() {
 function editCarInv(prodId) {
   const car = document.getElementById('activeCar').value;
   const oldQty = DB.cars[car][prodId] || 0;
-  const val = prompt(`تعديل كمية "${getProd(prodId).name}" في السيارة:\n(الكمية الحالية: ${oldQty})`, oldQty);
+  const availFridge = DB.fridge[prodId] || 0;
+  const maxAllowed = oldQty + availFridge;
+  const val = prompt(`تعديل كمية "${getProd(prodId).name}" في السيارة:\n(الحالية: ${oldQty} | المتوفر بالمعمل: ${availFridge})`, oldQty);
   if (val === null) return;
   const newQty = parseFloat(val);
   if (isNaN(newQty) || newQty < 0) return toast('أدخل رقماً صحيحاً');
+  if (newQty > maxAllowed + 0.0001) {
+    return toast(`لا يمكن تحميل أكثر من المتوفر بالمعمل! الحد الأقصى الممكن: ${fmt(maxAllowed)} ${getProd(prodId).unit}`);
+  }
   const diff = newQty - oldQty;
   DB.cars[car][prodId] = newQty;
-  DB.fridge[prodId] = Math.max(0, (DB.fridge[prodId] || 0) - diff);
+  DB.fridge[prodId] = Math.max(0, availFridge - diff);
   saveDB();
   toast('تم تعديل الحمولة وتحديث البراد');
   renderAll();
@@ -1684,13 +1706,24 @@ function repeatYesterdayLoad() {
   if (!prev.length) return toast('لا توجد حمولة سابقة لتكرارها');
   const lastDate = prev[0].date;
   const items = prev.filter(l => l.date === lastDate);
+  let loadedCount = 0;
+  let skippedCount = 0;
   items.forEach(it => {
-    DB.fridge[it.prodId] = Math.max(0, (DB.fridge[it.prodId] || 0) - it.qty);
-    DB.cars[car][it.prodId] = (DB.cars[car][it.prodId] || 0) + it.qty;
-    DB.carLoads.unshift({ id: Date.now() + Math.random(), date: todayStr(), car, prodId: it.prodId, qty: it.qty });
+    const avail = DB.fridge[it.prodId] || 0;
+    const toLoad = Math.min(it.qty, avail);
+    if (toLoad > 0) {
+      DB.fridge[it.prodId] = Math.max(0, avail - toLoad);
+      DB.cars[car][it.prodId] = (DB.cars[car][it.prodId] || 0) + toLoad;
+      DB.carLoads.unshift({ id: Date.now() + Math.random(), date: todayStr(), car, prodId: it.prodId, qty: toLoad });
+      loadedCount++;
+      if (toLoad < it.qty) skippedCount++;
+    } else {
+      skippedCount++;
+    }
   });
   saveDB();
-  toast('تم تكرار حمولة ' + lastDate);
+  if (loadedCount === 0) return toast('لا توجد كميات كافية في براد المعمل لتكرار حمولة الأمس');
+  toast(skippedCount ? `تم تحميل المتوفر فقط من حمولة ${lastDate}` : 'تم تكرار حمولة ' + lastDate);
   renderAll();
 }
 
@@ -1911,6 +1944,11 @@ function saveEditedRecord() {
   } else if (type === 'carLoad') {
     const item = DB.carLoads.find(l => l.id === id);
     if (!item) return;
+    // Check available fridge after reverting old load
+    const availAfterRevert = (DB.fridge[newMat] || 0) + (item.prodId === newMat ? item.qty : 0);
+    if (newQty > availAfterRevert + 0.0001) {
+      return toast(`لا يمكن تحميل أكثر من المتوفر بالمعمل! المتوفر: ${fmt(availAfterRevert)} ${getProd(newMat).unit}`);
+    }
     // Revert old inventory
     DB.cars[item.car][item.prodId] = Math.max(0, (DB.cars[item.car][item.prodId] || 0) - item.qty);
     DB.fridge[item.prodId] = (DB.fridge[item.prodId] || 0) + item.qty;

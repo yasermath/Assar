@@ -327,9 +327,10 @@
           <div class="kpi-sub num" id="kpiExpUSD">0 $</div>
         </div>
         <div class="kpi">
-          <div class="kpi-label">مؤشر مردود الحليب</div>
-          <div class="kpi-val num" style="color:var(--gold);" id="kpiYield">0%</div>
-          <div class="kpi-sub num" id="kpiCreamYield">كريمة: 0 كغ / 100 كغ</div>
+          <div class="kpi-label">مؤشر مردود الحليب اليوم</div>
+          <div class="kpi-val num" style="color:var(--gold);font-size:14px;" id="kpiYield">إنتاج: 0 كغ (0%)</div>
+          <div class="kpi-sub num" id="kpiMilkRem">باقي حليب: 0 كغ (وارد: 0 كغ)</div>
+          <div class="kpi-sub num" id="kpiCreamYield">كريمة: 0 كغ</div>
         </div>
       </div>
     </div>
@@ -1103,8 +1104,10 @@ const DEFAULT_DATA = () => ({
     { id: 'p_yog1', name: 'لبن غنم كامل الدسم - سطل 1 كغ', unit: 'سطل', kg: 1, isGhee: false },
     { id: 'p_yog2', name: 'لبن غنم كامل الدسم - سطل 2 كغ', unit: 'سطل', kg: 2, isGhee: false },
     { id: 'p_yog25', name: 'لبن غنم كامل الدسم - شرحة 2.5 كغ', unit: 'شرحة', kg: 2.5, isGhee: false },
-    { id: 'p_yog5', name: 'لبن غنم كامل الدسم - ربعية 5 كغ', unit: 'ربعية', kg: 5, isGhee: false },
-    { id: 'p_yog10', name: 'لبن غنم كامل الدسم - نصية 10 كغ', unit: 'نصية', kg: 10, isGhee: false },
+    { id: 'p_yog5', name: 'لبن غنم كامل الدسم - ربعية 5 كغ (جديد)', unit: 'ربعية', kg: 5, isGhee: false },
+    { id: 'p_yog5_used', name: 'لبن غنم كامل الدسم - ربعية 5 كغ (مستعمل)', unit: 'ربعية', kg: 5, isGhee: false },
+    { id: 'p_yog10', name: 'لبن غنم كامل الدسم - نصية 10 كغ (جديد)', unit: 'نصية', kg: 10, isGhee: false },
+    { id: 'p_yog10_used', name: 'لبن غنم كامل الدسم - نصية 10 كغ (مستعمل)', unit: 'نصية', kg: 10, isGhee: false },
     { id: 'p_yog_cust', name: 'لبن غنم - فوارغ زبائن', unit: 'كغ', kg: 1, isGhee: false },
     { id: 'p_skim', name: 'لبن مسحوب الدسم (للقريشة)', unit: 'كغ', kg: 1, isGhee: false },
     { id: 'p_cream', name: 'كريمة (إدخال يدوي)', unit: 'كغ', kg: 1, isGhee: false, isCream: true },
@@ -1142,7 +1145,27 @@ function loadDB() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      return Object.assign(DEFAULT_DATA(), parsed);
+      const db = Object.assign(DEFAULT_DATA(), parsed);
+      // Migrate ربعية & نصية to include جديد / مستعمل automatically
+      if (Array.isArray(db.products)) {
+        const idx5 = db.products.findIndex(p => p.id === 'p_yog5');
+        if (idx5 !== -1 && db.products[idx5].name === 'لبن غنم كامل الدسم - ربعية 5 كغ') {
+          db.products[idx5].name = 'لبن غنم كامل الدسم - ربعية 5 كغ (جديد)';
+        }
+        if (!db.products.some(p => p.id === 'p_yog5_used')) {
+          const pos5 = idx5 !== -1 ? idx5 + 1 : db.products.length;
+          db.products.splice(pos5, 0, { id: 'p_yog5_used', name: 'لبن غنم كامل الدسم - ربعية 5 كغ (مستعمل)', unit: 'ربعية', kg: 5, isGhee: false });
+        }
+        const idx10 = db.products.findIndex(p => p.id === 'p_yog10');
+        if (idx10 !== -1 && db.products[idx10].name === 'لبن غنم كامل الدسم - نصية 10 كغ') {
+          db.products[idx10].name = 'لبن غنم كامل الدسم - نصية 10 كغ (جديد)';
+        }
+        if (!db.products.some(p => p.id === 'p_yog10_used')) {
+          const pos10 = idx10 !== -1 ? idx10 + 1 : db.products.length;
+          db.products.splice(pos10, 0, { id: 'p_yog10_used', name: 'لبن غنم كامل الدسم - نصية 10 كغ (مستعمل)', unit: 'نصية', kg: 10, isGhee: false });
+        }
+      }
+      return db;
     }
   } catch (e) {}
   return DEFAULT_DATA();
@@ -2466,12 +2489,15 @@ function renderAll() {
   document.getElementById('kpiExpSYP').textContent = fmt(tExp.filter(e => e.cur === 'SYP').reduce((a, b) => a + b.amount, 0)) + ' ل.س';
   document.getElementById('kpiExpUSD').textContent = fmt(tExp.filter(e => e.cur === 'USD').reduce((a, b) => a + b.amount, 0)) + ' $';
 
-  // Milk Yield
+  // Milk Yield (Produced kg + Remaining Milk kg)
   const milkKg = DB.milkIntakes.filter(m => m.date === t).reduce((a, b) => a + b.qty, 0);
   const prodKg = DB.productions.filter(p => p.date === t && p.qty > 0).reduce((a, b) => a + b.qty * (getProd(b.prodId).kg || 1), 0);
   const creamKg = DB.productions.filter(p => p.date === t && getProd(p.prodId).isCream && p.qty > 0).reduce((a, b) => a + b.qty, 0);
-  document.getElementById('kpiYield').textContent = milkKg > 0 ? Math.round((prodKg / milkKg) * 100) + '%' : '0%';
-  document.getElementById('kpiCreamYield').textContent = `كريمة: ${milkKg > 0 ? fmt((creamKg / milkKg) * 100) : 0} كغ / 100 كغ`;
+  const yieldPct = milkKg > 0 ? Math.round((prodKg / milkKg) * 100) : 0;
+  const remMilkKg = Math.max(0, milkKg - prodKg);
+  document.getElementById('kpiYield').textContent = `إنتاج: ${fmt(prodKg)} كغ (${yieldPct}%)`;
+  document.getElementById('kpiMilkRem').textContent = `باقي حليب: ${fmt(remMilkKg)} كغ (وارد: ${fmt(milkKg)} كغ)`;
+  document.getElementById('kpiCreamYield').textContent = `كريمة: ${fmt(creamKg)} كغ (${milkKg > 0 ? fmt((creamKg / milkKg) * 100) : 0}%)`;
 
   const sumObj = o => Object.values(o).reduce((a, b) => a + Math.max(0, b), 0);
   document.getElementById('kpiFridgeCount').textContent = fmt(sumObj(DB.fridge));

@@ -1078,6 +1078,55 @@
   </div>
 </div>
 
+<!-- Quick Unload From Car Modal -->
+<div id="quickUnloadModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('quickUnloadModal')">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="card-head">
+      <div class="card-title" id="quTitle">تنزيل من حمولة السيارة</div>
+      <button class="btn btn-outline btn-sm" onclick="closeModal('quickUnloadModal')">إغلاق</button>
+    </div>
+    <input type="hidden" id="quProdId" />
+    <div class="kpi" style="margin-bottom:10px;border-color:var(--primary);background:var(--primary-light);display:flex;justify-content:space-between;align-items:center;">
+      <span class="kpi-label" style="margin:0;">المتوفر حالياً بالسيارة</span>
+      <b class="num" style="color:var(--primary);" id="quAvailBadge">0</b>
+    </div>
+    <div class="form-row">
+      <div>
+        <label>وين بدك تنزّلا؟</label>
+        <select id="quChannel" onchange="onQuChannelChange()">
+          <option value="shop">الدكان (منذر عصار)</option>
+          <option value="qarisheh">معامل القريشة</option>
+          <option value="fridge_ext">البرادات</option>
+          <option value="direct_car">مبيع مباشر من السيارة</option>
+          <option value="return_fridge">إرجاع لبراد المعمل</option>
+          <option value="damaged">تالف / مكسور</option>
+        </select>
+      </div>
+      <div>
+        <label>العدد / الكمية</label>
+        <input id="quQty" type="number" step="0.1" placeholder="0" />
+      </div>
+    </div>
+    <div class="form-group" id="quCustRow">
+      <label>اسم الزبون / البراد</label>
+      <input id="quCust" list="customersList" placeholder="اسم الزبون" onchange="autoFillQuPrice()" />
+    </div>
+    <div class="form-row" id="quPriceRow">
+      <div><label>السعر الإفرادي</label><input id="quPrice" type="number" step="0.01" placeholder="0" /></div>
+      <div><label>العملة</label><select id="quCur"><option value="SYP">ليرة سورية (SYP)</option><option value="USD">دولار (USD)</option></select></div>
+    </div>
+    <div class="form-row" id="quPayRow">
+      <div>
+        <label>طريقة الدفع</label>
+        <select id="quPay"><option value="cash">نقدي (كاش)</option><option value="credit">آجل (ذمة)</option></select>
+      </div>
+      <div><label>التاريخ</label><input id="quDate" type="date" class="date-input" /></div>
+    </div>
+    <button class="btn btn-primary" onclick="submitQuickUnload()">تأكيد التنزيل من السيارة</button>
+  </div>
+</div>
+
 <div id="toast" class="toast"></div>
 
 <script>
@@ -1647,6 +1696,90 @@ function onChannelChange() {
   }
 }
 
+function openQuickUnload(prodId) {
+  const car = document.getElementById('activeCar').value;
+  const avail = DB.cars[car][prodId] || 0;
+  if (avail <= 0) return toast('لا توجد كمية متوفرة من هذا الصنف بالسيارة');
+  const prod = getProd(prodId);
+  document.getElementById('quProdId').value = prodId;
+  document.getElementById('quTitle').textContent = 'تنزيل: ' + prod.name;
+  document.getElementById('quAvailBadge').textContent = `${fmt(avail)} ${prod.unit}`;
+  document.getElementById('quQty').value = avail;
+  document.getElementById('quQty').max = avail;
+  document.getElementById('quDate').value = todayStr();
+  document.getElementById('quChannel').value = 'shop';
+  onQuChannelChange();
+  autoFillQuPrice();
+  openModal('quickUnloadModal');
+}
+
+function onQuChannelChange() {
+  const ch = document.getElementById('quChannel').value;
+  const noMoney = (ch === 'return_fridge' || ch === 'damaged');
+  document.getElementById('quPriceRow').classList.toggle('hidden', noMoney);
+  document.getElementById('quPayRow').classList.toggle('hidden', noMoney);
+  document.getElementById('quCustRow').classList.toggle('hidden', noMoney || ch === 'shop');
+  if (ch === 'shop') {
+    document.getElementById('quCust').value = DB.settings.shopManager;
+    document.getElementById('quPay').value = 'credit';
+  } else if (!noMoney) {
+    if (document.getElementById('quCust').value === DB.settings.shopManager) {
+      document.getElementById('quCust').value = '';
+    }
+    document.getElementById('quPay').value = 'cash';
+  }
+  autoFillQuPrice();
+}
+
+function autoFillQuPrice() {
+  const prodId = document.getElementById('quProdId').value;
+  const cust = document.getElementById('quCust').value.trim();
+  const k = 'cust|' + cust + '|' + prodId;
+  if (DB.lastPrices[k]) {
+    document.getElementById('quPrice').value = DB.lastPrices[k];
+  } else if (DB.lastPrices['prod|' + prodId]) {
+    const pObj = DB.lastPrices['prod|' + prodId];
+    document.getElementById('quPrice').value = pObj.price ?? pObj;
+    if (pObj.cur) document.getElementById('quCur').value = pObj.cur;
+  } else {
+    document.getElementById('quPrice').value = '';
+  }
+}
+
+function submitQuickUnload() {
+  const car = document.getElementById('activeCar').value;
+  const prodId = document.getElementById('quProdId').value;
+  const channel = document.getElementById('quChannel').value;
+  const qty = parseFloat(document.getElementById('quQty').value);
+  const avail = DB.cars[car][prodId] || 0;
+  if (!qty || qty <= 0) return toast('أدخل الكمية بشكل صحيح');
+  if (qty > avail + 0.0001) {
+    return toast(`لا يمكن تنزيل أكثر من حمولة السيارة! المتوفر: ${fmt(avail)} ${getProd(prodId).unit}`);
+  }
+  const date = document.getElementById('quDate').value || todayStr();
+  let customer = document.getElementById('quCust').value.trim();
+  if (channel === 'shop') customer = DB.settings.shopManager;
+  if (!customer) customer = channel === 'damaged' ? 'تالف' : (channel === 'return_fridge' ? 'براد المعمل' : 'زبون');
+  const price = parseFloat(document.getElementById('quPrice').value) || 0;
+  const cur = document.getElementById('quCur').value;
+  const pay = channel === 'shop' ? 'credit' : document.getElementById('quPay').value;
+
+  DB.cars[car][prodId] = Math.max(0, avail - qty);
+  if (channel === 'return_fridge') {
+    DB.fridge[prodId] = (DB.fridge[prodId] || 0) + qty;
+    DB.sales.unshift({ id: Date.now(), date, source: car, channel, customer, prodId, qty, price: 0, total: 0, cur: 'SYP', pay: 'none' });
+  } else if (channel === 'damaged') {
+    DB.sales.unshift({ id: Date.now(), date, source: car, channel, customer, prodId, qty, price: 0, total: 0, cur: 'SYP', pay: 'none' });
+  } else {
+    DB.sales.unshift({ id: Date.now(), date, source: car, channel, customer, prodId, qty, price, total: qty * price, cur, pay });
+    DB.lastPrices['cust|' + customer + '|' + prodId] = price;
+  }
+  saveDB();
+  closeModal('quickUnloadModal');
+  toast(`تم تنزيل ${fmt(qty)} ${getProd(prodId).unit} إلى ${customer}`);
+  renderAll();
+}
+
 function recordDistribution() {
   const car = document.getElementById('activeCar').value;
   const channel = document.getElementById('distChannel').value;
@@ -1659,8 +1792,12 @@ function recordDistribution() {
   const cur = document.getElementById('distCur').value;
   const pay = channel === 'shop' ? 'credit' : document.getElementById('distPay').value;
   if (!qty || qty <= 0) return toast('أدخل الكمية');
+  const avail = DB.cars[car][prodId] || 0;
+  if (qty > avail + 0.0001) {
+    return toast(`لا يمكن تنزيل أكثر من حمولة السيارة! المتوفر: ${fmt(avail)} ${getProd(prodId).unit}`);
+  }
 
-  DB.cars[car][prodId] = Math.max(0, (DB.cars[car][prodId] || 0) - qty);
+  DB.cars[car][prodId] = Math.max(0, avail - qty);
   if (channel === 'return_fridge') {
     DB.fridge[prodId] = (DB.fridge[prodId] || 0) + qty;
     const date = document.getElementById('distDate').value || todayStr();
@@ -2548,8 +2685,12 @@ function renderAll() {
   const car = document.getElementById('activeCar').value;
   document.getElementById('carInvList').innerHTML = Object.entries(DB.cars[car]).filter(([,q]) => q > 0).map(([id, q]) => `
     <div class="list-item">
-      <div class="item-main"><div class="item-title">${getProd(id).name}</div><div class="item-sub num">الكمية: <b>${fmt(q)}</b> ${getProd(id).unit}</div></div>
-      <div style="display:flex;gap:4px;">
+      <div class="item-main" style="cursor:pointer;" onclick="openQuickUnload('${id}')">
+        <div class="item-title" style="color:var(--primary);">${getProd(id).name}</div>
+        <div class="item-sub num">المتوفر: <b>${fmt(q)}</b> ${getProd(id).unit} • اضغط للتنزيل السريع</div>
+      </div>
+      <div style="display:flex;gap:4px;flex-shrink:0;">
+        <button class="btn btn-primary btn-sm" style="width:auto;" onclick="openQuickUnload('${id}')">تنزيل</button>
         <button class="btn btn-outline btn-sm" onclick="editCarInv('${id}')">تعديل</button>
         <button class="btn btn-danger btn-sm" onclick="removeCarInv('${id}')">إرجاع</button>
       </div>

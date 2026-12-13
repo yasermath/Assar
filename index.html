@@ -1197,6 +1197,9 @@ const DEFAULT_DATA = () => ({
 
 let DB = loadDB();
 let currentTab = 'home';
+let currentSub = { factory: 'milk', cars: 'load', shop: 'store', exp: 'list' };
+let navHistory = [{ tab: 'home', sub: null }];
+let ignoreNextPop = false;
 let reportPeriod = 'day';
 let selectedCarLoadDate = '';
 let selectedSupplier = '';
@@ -1264,23 +1267,49 @@ function toggleTheme() {
 }
 
 /* Navigation & Safe Mobile Back Handling */
-function goTab(tab, fromPop = false) {
+function updateBackBtn() {
+  document.getElementById('backBtn').classList.toggle('hidden', navHistory.length <= 1);
+}
+function pushNavState(tab, sub) {
+  const top = navHistory[navHistory.length - 1];
+  if (top && top.tab === tab && top.sub === sub) return;
+  navHistory.push({ tab, sub });
+  if (navHistory.length > 50) navHistory.shift();
+  try { history.pushState({ tab, sub }, '', '#' + tab + (sub ? '-' + sub : '')); } catch (e) {}
+}
+function applySubView(sec, sub, btn) {
+  currentSub[sec] = sub;
+  const secEl = document.getElementById('sec-' + sec);
+  if (!secEl) return;
+  const subBtns = secEl.querySelectorAll(':scope > .subtabs .subtab');
+  subBtns.forEach(b => {
+    const match = btn ? (b === btn) : (b.getAttribute('onclick') || '').includes(`'${sub}'`);
+    b.classList.toggle('active', match);
+  });
+  document.querySelectorAll(`[id^="sub-${sec}-"]`).forEach(el => el.classList.add('hidden'));
+  const target = document.getElementById(`sub-${sec}-${sub}`);
+  if (target) target.classList.remove('hidden');
+}
+function goTab(tab, fromBack = false, targetSub = undefined) {
   currentTab = tab;
+  const sub = targetSub !== undefined ? targetSub : (currentSub[tab] || null);
   document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
   document.getElementById('sec-' + tab).classList.add('active');
   document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
-  document.getElementById('backBtn').classList.toggle('hidden', tab === 'home');
-  if (!fromPop) {
-    try { history.pushState({ tab }, '', '#' + tab); } catch (e) {}
+  if (sub) applySubView(tab, sub);
+  if (!fromBack) {
+    pushNavState(tab, sub);
   }
+  updateBackBtn();
   renderAll();
   window.scrollTo({ top: 0, behavior: 'instant' });
 }
-function switchSub(sec, sub, btn) {
-  btn.parentElement.querySelectorAll('.subtab').forEach(b => b.classList.remove('active'));
-  btn.classList.add('active');
-  document.querySelectorAll(`[id^="sub-${sec}-"]`).forEach(el => el.classList.add('hidden'));
-  document.getElementById(`sub-${sec}-${sub}`).classList.remove('hidden');
+function switchSub(sec, sub, btn, fromBack = false) {
+  applySubView(sec, sub, btn);
+  if (!fromBack) {
+    pushNavState(sec, sub);
+  }
+  updateBackBtn();
 }
 function openModal(id) {
   if (id === 'materialsModal') renderMaterialsEditor();
@@ -1289,25 +1318,44 @@ function openModal(id) {
   try { history.pushState({ modal: id }, '', '#modal'); } catch (e) {}
 }
 function closeModal(id, fromPop = false) {
-  document.getElementById(id).classList.remove('open');
-  if (!fromPop) {
-    try { if (location.hash === '#modal') history.back(); } catch (e) {}
+  const el = document.getElementById(id);
+  if (!el || !el.classList.contains('open')) return;
+  el.classList.remove('open');
+  if (!fromPop && location.hash === '#modal') {
+    ignoreNextPop = true;
+    try { history.back(); } catch (e) { ignoreNextPop = false; }
   }
 }
-function handleBackAction() {
+function handleBackAction(fromPop = false) {
   const openM = document.querySelector('.modal-backdrop.open');
-  if (openM) { openM.classList.remove('open'); return; }
-  if (currentTab !== 'home') { goTab('home', true); return; }
+  if (openM) {
+    closeModal(openM.id, fromPop);
+    return;
+  }
+  if (navHistory.length > 1) {
+    navHistory.pop();
+    const prev = navHistory[navHistory.length - 1];
+    goTab(prev.tab, true, prev.sub);
+    return;
+  }
+  if (currentTab !== 'home') {
+    navHistory = [{ tab: 'home', sub: null }];
+    goTab('home', true, null);
+    return;
+  }
   const now = Date.now();
   if (now - lastBackTs < 2500) {
     try { history.back(); } catch (e) {}
   } else {
     lastBackTs = now;
     toast('اضغط رجوع مرة أخرى للخروج من التطبيق');
-    try { history.pushState({ tab: 'home' }, '', '#home'); } catch (e) {}
+    try { history.pushState({ tab: 'home', sub: null }, '', '#home'); } catch (e) {}
   }
 }
-window.addEventListener('popstate', () => handleBackAction());
+window.addEventListener('popstate', () => {
+  if (ignoreNextPop) { ignoreNextPop = false; return; }
+  handleBackAction(true);
+});
 
 /* PIN Lock */
 function initPin() {

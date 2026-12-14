@@ -328,9 +328,9 @@
         </div>
         <div class="kpi">
           <div class="kpi-label">مؤشر مردود الحليب اليوم</div>
-          <div class="kpi-val num" style="color:var(--gold);font-size:14px;" id="kpiYield">إنتاج: 0 كغ (0%)</div>
-          <div class="kpi-sub num" id="kpiMilkRem">باقي حليب: 0 كغ (وارد: 0 كغ)</div>
-          <div class="kpi-sub num" id="kpiCreamYield">كريمة: 0 كغ</div>
+          <div class="kpi-val num" style="color:var(--gold);font-size:13px;" id="kpiYield">المستلم: 0 كغ | المنتج: 0 كغ</div>
+          <div class="kpi-sub num" style="font-weight:700;color:var(--primary);" id="kpiMilkRem">الفرق (مستلم − منتج): 0 كغ</div>
+          <div class="kpi-sub num" id="kpiCreamYield">حليب مستخدم: 0 كغ | باقي: 0 كغ</div>
         </div>
       </div>
     </div>
@@ -521,7 +521,11 @@
         <div class="card-head"><div class="card-title">تسجيل إنتاج جديد (يضاف لبراد المعمل)</div></div>
         <div class="form-row">
           <div><label>المنتج المصنّع</label><select id="prodMat" onchange="autoFillProdPrice()"></select></div>
-          <div><label>الكمية (عدد / كغ)</label><input id="prodQty" type="number" step="0.1" placeholder="0" /></div>
+          <div><label>الكمية المنتجة (عدد / كغ)</label><input id="prodQty" type="number" step="0.1" placeholder="0" /></div>
+        </div>
+        <div class="form-group">
+          <label>كمية الحليب المستخدمة للتصنيع (كغ)</label>
+          <input id="prodMilkUsed" type="number" step="0.1" placeholder="مثلاً: 100 كغ حليب" />
         </div>
         <div class="form-row">
           <div><label>سعر المنتج اليوم</label><input id="prodPrice" type="number" step="0.01" placeholder="0" /></div>
@@ -1066,6 +1070,11 @@
       <div><label>التاريخ</label><input id="editRecDate" type="date" /></div>
     </div>
 
+    <div id="editMilkUsedRow" class="form-group hidden">
+      <label>كمية الحليب المستخدمة (كغ)</label>
+      <input id="editRecMilkUsed" type="number" step="0.1" placeholder="0" />
+    </div>
+
     <div id="editNoteRow" class="form-group">
       <label>ملاحظة</label>
       <input id="editRecNote" placeholder="اختياري" />
@@ -1270,7 +1279,11 @@ function toggleTheme() {
 function updateBackBtn() {
   document.getElementById('backBtn').classList.toggle('hidden', navHistory.length <= 1);
 }
+function saveLastPage(tab, sub) {
+  try { localStorage.setItem('dairy_last_page', JSON.stringify({ tab, sub })); } catch (e) {}
+}
 function pushNavState(tab, sub) {
+  saveLastPage(tab, sub);
   const top = navHistory[navHistory.length - 1];
   if (top && top.tab === tab && top.sub === sub) return;
   navHistory.push({ tab, sub });
@@ -1299,6 +1312,8 @@ function goTab(tab, fromBack = false, targetSub = undefined) {
   if (sub) applySubView(tab, sub);
   if (!fromBack) {
     pushNavState(tab, sub);
+  } else {
+    saveLastPage(tab, sub);
   }
   updateBackBtn();
   renderAll();
@@ -1315,15 +1330,16 @@ function openModal(id) {
   if (id === 'materialsModal') renderMaterialsEditor();
   if (id === 'settingsModal') fillSettingsModal();
   document.getElementById(id).classList.add('open');
-  try { history.pushState({ modal: id }, '', '#modal'); } catch (e) {}
+  try { history.pushState({ modal: id, tab: currentTab, sub: currentSub[currentTab] || null }, '', '#modal'); } catch (e) {}
 }
 function closeModal(id, fromPop = false) {
   const el = document.getElementById(id);
   if (!el || !el.classList.contains('open')) return;
   el.classList.remove('open');
-  if (!fromPop && location.hash === '#modal') {
-    ignoreNextPop = true;
-    try { history.back(); } catch (e) { ignoreNextPop = false; }
+  // Restore current tab/sub hash without calling history.back() so we never jump to home
+  if (!fromPop) {
+    const sub = currentSub[currentTab] || null;
+    try { history.replaceState({ tab: currentTab, sub }, '', '#' + currentTab + (sub ? '-' + sub : '')); } catch (e) {}
   }
 }
 function handleBackAction(fromPop = false) {
@@ -1532,6 +1548,7 @@ function editMilkIntake(id) {
   const item = DB.milkIntakes.find(m => m.id === id);
   if (!item) return;
   document.getElementById('editModalTitle').textContent = 'تعديل بطاقة توريد حليب';
+  document.getElementById('editMilkUsedRow').classList.add('hidden');
   document.getElementById('editRecType').value = 'milk';
   document.getElementById('editRecId').value = id;
   document.getElementById('editPartyRow').classList.remove('hidden');
@@ -1567,14 +1584,15 @@ function deleteMilkIntake(id) {
 function addProduction() {
   const prodId = document.getElementById('prodMat').value;
   const qty = parseFloat(document.getElementById('prodQty').value);
+  const milkUsed = parseFloat(document.getElementById('prodMilkUsed').value) || 0;
   const price = parseFloat(document.getElementById('prodPrice').value) || 0;
   const cur = document.getElementById('prodCur').value;
   const creamDest = document.getElementById('creamDest').value;
   const note = document.getElementById('prodNote').value.trim();
-  if (!qty || qty <= 0) return toast('أدخل الكمية');
+  if (!qty || qty <= 0) return toast('أدخل الكمية المنتجة');
   const date = document.getElementById('prodDate').value || todayStr();
   const total = qty * price;
-  DB.productions.unshift({ id: Date.now(), date, prodId, qty, price, cur, total, creamDest, note });
+  DB.productions.unshift({ id: Date.now(), date, prodId, qty, milkUsed, price, cur, total, creamDest, note });
   if (price > 0) {
     DB.lastPrices['prod|' + prodId] = { price, cur };
   }
@@ -1583,8 +1601,9 @@ function addProduction() {
   }
   saveDB();
   document.getElementById('prodQty').value = '';
+  document.getElementById('prodMilkUsed').value = '';
   document.getElementById('prodNote').value = '';
-  toast('تمت إضافة الإنتاج بالسعر اليومي للبراد');
+  toast('تمت إضافة الإنتاج وكمية الحليب المستخدمة');
   renderAll();
 }
 
@@ -1605,6 +1624,8 @@ function editProduction(id) {
   document.getElementById('editRecCur').value = item.cur || 'SYP';
   document.getElementById('editPayWrap').classList.add('hidden');
   document.getElementById('editRecDate').value = item.date;
+  document.getElementById('editMilkUsedRow').classList.toggle('hidden', isDeduct);
+  document.getElementById('editRecMilkUsed').value = item.milkUsed || 0;
   document.getElementById('editNoteRow').classList.remove('hidden');
   document.getElementById('editRecNote').value = item.note || '';
   openModal('editRecordModal');
@@ -1721,6 +1742,7 @@ function editCarLoad(loadId) {
   const item = DB.carLoads.find(l => l.id === loadId);
   if (!item) return;
   document.getElementById('editModalTitle').textContent = 'تعديل بطاقة تحميل سيارة';
+  document.getElementById('editMilkUsedRow').classList.add('hidden');
   document.getElementById('editRecType').value = 'carLoad';
   document.getElementById('editRecId').value = loadId;
   document.getElementById('editPartyRow').classList.add('hidden');
@@ -1944,6 +1966,7 @@ function editSale(saleId) {
   const item = DB.sales.find(s => s.id === saleId);
   if (!item) return;
   document.getElementById('editModalTitle').textContent = 'تعديل بطاقة بيع / توزيع';
+  document.getElementById('editMilkUsedRow').classList.add('hidden');
   document.getElementById('editRecType').value = 'sale';
   document.getElementById('editRecId').value = saleId;
   document.getElementById('editPartyRow').classList.remove('hidden');
@@ -2056,6 +2079,7 @@ function saveEditedRecord() {
     const newCur = document.getElementById('editRecCur').value;
     item.prodId = newMat;
     item.qty = signedNewQty;
+    item.milkUsed = wasNeg ? 0 : (parseFloat(document.getElementById('editRecMilkUsed').value) || 0);
     item.price = newPrice;
     item.cur = newCur;
     item.total = wasNeg ? 0 : (signedNewQty * newPrice);
@@ -2736,15 +2760,15 @@ function renderAll() {
   document.getElementById('kpiExpSYP').textContent = fmt(tExp.filter(e => e.cur === 'SYP').reduce((a, b) => a + b.amount, 0)) + ' ل.س';
   document.getElementById('kpiExpUSD').textContent = fmt(tExp.filter(e => e.cur === 'USD').reduce((a, b) => a + b.amount, 0)) + ' $';
 
-  // Milk Yield (Produced kg + Remaining Milk kg)
+  // Milk Yield (Received Milk vs Produced Materials + Milk Used)
   const milkKg = DB.milkIntakes.filter(m => m.date === t).reduce((a, b) => a + b.qty, 0);
   const prodKg = DB.productions.filter(p => p.date === t && p.qty > 0).reduce((a, b) => a + b.qty * (getProd(b.prodId).kg || 1), 0);
-  const creamKg = DB.productions.filter(p => p.date === t && getProd(p.prodId).isCream && p.qty > 0).reduce((a, b) => a + b.qty, 0);
-  const yieldPct = milkKg > 0 ? Math.round((prodKg / milkKg) * 100) : 0;
-  const remMilkKg = Math.max(0, milkKg - prodKg);
-  document.getElementById('kpiYield').textContent = `إنتاج: ${fmt(prodKg)} كغ (${yieldPct}%)`;
-  document.getElementById('kpiMilkRem').textContent = `باقي حليب: ${fmt(remMilkKg)} كغ (وارد: ${fmt(milkKg)} كغ)`;
-  document.getElementById('kpiCreamYield').textContent = `كريمة: ${fmt(creamKg)} كغ (${milkKg > 0 ? fmt((creamKg / milkKg) * 100) : 0}%)`;
+  const milkUsedKg = DB.productions.filter(p => p.date === t && p.qty > 0).reduce((a, b) => a + (b.milkUsed || 0), 0);
+  const diffKg = milkKg - prodKg;
+  const remMilkKg = Math.max(0, milkKg - (milkUsedKg > 0 ? milkUsedKg : prodKg));
+  document.getElementById('kpiYield').textContent = `مستلم: ${fmt(milkKg)} كغ | منتج: ${fmt(prodKg)} كغ`;
+  document.getElementById('kpiMilkRem').textContent = `الفرق: ${diffKg >= 0 ? '+' : ''}${fmt(diffKg)} كغ (${milkKg > 0 ? Math.round((prodKg / milkKg) * 100) : 0}%)`;
+  document.getElementById('kpiCreamYield').textContent = `حليب مستخدم: ${fmt(milkUsedKg)} كغ | باقي: ${fmt(remMilkKg)} كغ`;
 
   const sumObj = o => Object.values(o).reduce((a, b) => a + Math.max(0, b), 0);
   document.getElementById('kpiFridgeCount').textContent = fmt(sumObj(DB.fridge));
@@ -2780,7 +2804,7 @@ function renderAll() {
     <div class="list-item">
       <div class="item-main">
         <div class="item-title">${getProd(p.prodId).name}</div>
-        <div class="item-sub num">${p.date} • <b>${fmt(p.qty)}</b> ${getProd(p.prodId).unit}${p.price ? ' • السعر: ' + fmt(p.price) + ' ' + (p.cur || 'SYP') : ''}${p.total ? ' (' + fmt(p.total) + ')' : ''}${p.note ? ' • ' + p.note : ''}</div>
+        <div class="item-sub num">${p.date} • منتج: <b>${fmt(p.qty)}</b> ${getProd(p.prodId).unit}${p.milkUsed ? ' • حليب مستخدم: <b style="color:var(--gold);">' + fmt(p.milkUsed) + ' كغ</b>' : ''}${p.price ? ' • السعر: ' + fmt(p.price) + ' ' + (p.cur || 'SYP') : ''}${p.total ? ' (' + fmt(p.total) + ')' : ''}${p.note ? ' • ' + p.note : ''}</div>
       </div>
       <div style="display:flex;gap:4px;flex-shrink:0;">
         <button class="btn btn-outline btn-sm" onclick="editProduction(${p.id})">تعديل</button>
@@ -2791,13 +2815,13 @@ function renderAll() {
   document.getElementById('fridgeInvList').innerHTML = Object.entries(DB.fridge).filter(([,q]) => q > 0).map(([id, q]) => `
     <div class="list-item"><div class="item-main"><div class="item-title">${getProd(id).name}</div></div><div class="item-end num"><b>${fmt(q)}</b> ${getProd(id).unit}</div></div>`).join('') || '<div class="item-sub">البراد فارغ حالياً</div>';
 
-  // Car lists
+  // Car lists (enlarged quantity & date fonts)
   const car = document.getElementById('activeCar').value;
   document.getElementById('carInvList').innerHTML = Object.entries(DB.cars[car]).filter(([,q]) => q > 0).map(([id, q]) => `
     <div class="list-item">
       <div class="item-main" style="cursor:pointer;" onclick="openQuickUnload('${id}')">
-        <div class="item-title" style="color:var(--primary);">${getProd(id).name}</div>
-        <div class="item-sub num">المتوفر: <b>${fmt(q)}</b> ${getProd(id).unit} • اضغط للتنزيل السريع</div>
+        <div class="item-title" style="color:var(--primary);font-size:15px;">${getProd(id).name}</div>
+        <div class="item-sub num" style="font-size:15px;font-weight:800;color:var(--text);margin-top:4px;">العدد: <span style="font-size:18px;color:var(--primary);">${fmt(q)}</span> ${getProd(id).unit}</div>
       </div>
       <div style="display:flex;gap:4px;flex-shrink:0;">
         <button class="btn btn-primary btn-sm" style="width:auto;" onclick="openQuickUnload('${id}')">تنزيل</button>
@@ -2806,20 +2830,23 @@ function renderAll() {
       </div>
     </div>`).join('') || '<div class="item-sub">لا توجد حمولة حالياً بالسيارة</div>';
 
-  // Car Loads grouped by Date Tabs
+  // Car Loads grouped by Date Tabs (enlarged date & quantity fonts)
   const allCarLoads = DB.carLoads.filter(l => l.car === car);
   const loadDates = [...new Set(allCarLoads.map(l => l.date))].sort((a, b) => b.localeCompare(a));
   if (!loadDates.includes(selectedCarLoadDate)) {
     selectedCarLoadDate = loadDates[0] || '';
   }
   document.getElementById('carLoadDateTabs').innerHTML = loadDates.map(d => `
-    <button class="subtab num ${d === selectedCarLoadDate ? 'active' : ''}" onclick="selectCarLoadDate('${d}')">${d}</button>
+    <button class="subtab num ${d === selectedCarLoadDate ? 'active' : ''}" style="font-size:15px;padding:9px 15px;" onclick="selectCarLoadDate('${d}')">${d}</button>
   `).join('');
 
   const filteredLoads = selectedCarLoadDate ? allCarLoads.filter(l => l.date === selectedCarLoadDate) : [];
   document.getElementById('carLoadsList').innerHTML = filteredLoads.map(l => `
     <div class="list-item">
-      <div class="item-main"><div class="item-title">${getProd(l.prodId).name}</div><div class="item-sub num">${l.date} • حمولة: <b>${fmt(l.qty)}</b> ${getProd(l.prodId).unit}</div></div>
+      <div class="item-main">
+        <div class="item-title" style="font-size:15px;">${getProd(l.prodId).name}</div>
+        <div class="item-sub num" style="font-size:15px;font-weight:800;color:var(--text);margin-top:4px;">📅 ${l.date} &nbsp;•&nbsp; العدد: <span style="font-size:18px;color:var(--primary);">${fmt(l.qty)}</span> ${getProd(l.prodId).unit}</div>
+      </div>
       <div style="display:flex;gap:4px;flex-shrink:0;">
         <button class="btn btn-outline btn-sm" onclick="editCarLoad(${l.id})">تعديل</button>
         <button class="btn btn-danger btn-sm" onclick="deleteCarLoad(${l.id})">حذف</button>
@@ -3038,8 +3065,22 @@ if ('serviceWorker' in navigator) {
 document.querySelectorAll('.date-input').forEach(el => { if (!el.value) el.value = todayStr(); });
 applyTheme();
 initPin();
-try { history.replaceState({ tab: 'home' }, '', '#home'); } catch (e) {}
-renderAll();
+try {
+  const savedPage = JSON.parse(localStorage.getItem('dairy_last_page') || 'null');
+  if (savedPage && savedPage.tab && document.getElementById('sec-' + savedPage.tab)) {
+    navHistory = [{ tab: 'home', sub: null }];
+    if (savedPage.tab !== 'home') {
+      navHistory.push({ tab: savedPage.tab, sub: savedPage.sub || null });
+    }
+    goTab(savedPage.tab, true, savedPage.sub);
+    history.replaceState({ tab: savedPage.tab, sub: savedPage.sub || null }, '', '#' + savedPage.tab + (savedPage.sub ? '-' + savedPage.sub : ''));
+  } else {
+    history.replaceState({ tab: 'home', sub: null }, '', '#home');
+    renderAll();
+  }
+} catch (e) {
+  renderAll();
+}
 </script>
 </body>
 </html>

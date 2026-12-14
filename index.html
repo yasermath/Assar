@@ -443,6 +443,7 @@
       <button class="subtab" onclick="switchSub('factory','suppliers',this)">ذمم الحلابة</button>
       <button class="subtab" onclick="switchSub('factory','prod',this)">التصنيع</button>
       <button class="subtab" onclick="switchSub('factory','fridge',this)">البراد والتخثير</button>
+      <button class="subtab" onclick="switchSub('factory','trade',this)">شراء جاهز (تجارة)</button>
       <button class="subtab" onclick="switchSub('factory','direct',this)">مبيع المعمل</button>
       <button class="subtab" onclick="switchSub('factory','customers',this)">ذمم الزبائن</button>
     </div>
@@ -616,6 +617,36 @@
       </div>
     </div>
 
+    <div id="sub-factory-trade" class="hidden">
+      <div class="card" style="border-color:var(--usd);">
+        <div class="card-head">
+          <div class="card-title">🛒 شراء مواد جاهزة للتجارة (تضاف للبراد)</div>
+          <span class="badge badge-usd">بدون استهلاك حليب</span>
+        </div>
+        <div class="form-row">
+          <div><label>المادة / المنتج المشترى</label><select id="tradeMat"></select></div>
+          <div><label>اسم المورد</label><input id="tradeSupplier" placeholder="مثلاً: معمل الريف" /></div>
+        </div>
+        <div class="form-row">
+          <div><label>الكمية</label><input id="tradeQty" type="number" step="0.1" placeholder="0" /></div>
+          <div><label>سعر الشراء الإفرادي</label><input id="tradePrice" type="number" step="0.01" placeholder="0" /></div>
+        </div>
+        <div class="form-row">
+          <div><label>العملة</label><select id="tradeCur"><option value="SYP">ليرة سورية (SYP)</option><option value="USD">دولار (USD)</option></select></div>
+          <div><label>طريقة الدفع</label><select id="tradePay"><option value="cash">نقدي (من صندوق المعمل)</option><option value="credit">آجل (ذمة للمورد)</option></select></div>
+        </div>
+        <div class="form-row">
+          <div><label>التاريخ</label><input id="tradeDate" type="date" class="date-input" /></div>
+          <div><label>ملاحظة (اختياري)</label><input id="tradeNote" placeholder="مثلاً: لبن جاهز للتجارة" /></div>
+        </div>
+        <button class="btn btn-primary" onclick="addTradePurchase()">حفظ الشراء وإضافة الكمية للبراد</button>
+      </div>
+      <div class="card">
+        <div class="card-head"><div class="card-title">سجل المشتريات التجارية الجاهزة</div></div>
+        <div id="tradeList"></div>
+      </div>
+    </div>
+
     <div id="sub-factory-direct" class="hidden">
       <div class="card">
         <div class="card-head"><div class="card-title">مبيع مباشر من المعمل</div></div>
@@ -624,7 +655,13 @@
           <div><label>اسم الزبون</label><input id="dirCust" list="customersList" placeholder="اسم الزبون" onchange="autoFillCustPrice('dirCust','dirMat','dirPrice')" /></div>
         </div>
         <div class="form-row">
-          <div><label>الكمية</label><input id="dirQty" type="number" step="0.1" placeholder="0" /></div>
+          <div>
+            <label>الكمية</label>
+            <div style="display:flex;gap:6px;">
+              <input id="dirQty" type="number" step="0.1" placeholder="0" />
+              <button type="button" class="btn btn-outline btn-sm" style="height:42px;white-space:nowrap;flex-shrink:0;" onclick="setDirMax()">الحد الأقصى</button>
+            </div>
+          </div>
           <div><label>السعر الإفرادي</label><input id="dirPrice" type="number" step="0.01" placeholder="0" /></div>
         </div>
         <div class="form-row">
@@ -1257,6 +1294,7 @@ const DEFAULT_DATA = () => ({
   productions: [],
   carLoads: [],
   sales: [],
+  tradePurchases: [],
   expenses: [],
   payments: [], // {id, date, type:'shop'|'supplier'|'customer', party, amount, cur}
   withdrawals: [], // {id, date, broIdx, amount, cur, src}
@@ -1344,6 +1382,11 @@ function normAr(s) {
 function getAllSupplierNames() {
   const set = new Set();
   DB.milkIntakes.forEach(m => { if (m.supplier) set.add(m.supplier.trim()); });
+  (DB.tradePurchases || []).forEach(t => { if (t.supplier) set.add(t.supplier.trim()); });
+  (DB.tradePurchases || []).filter(t => t.pay === 'credit').forEach(t => {
+    if (!map[t.supplier]) map[t.supplier] = { SYP: 0, USD: 0, kgWeek: 0, unpricedKg: 0 };
+    map[t.supplier][t.cur] += t.total;
+  });
   DB.payments.filter(p => p.type === 'supplier').forEach(p => { if (p.party) set.add(p.party.trim()); });
   return [...set].sort();
 }
@@ -1396,6 +1439,7 @@ function toggleTheme() {
   DB.settings.theme = DB.settings.theme === 'dark' ? 'light' : 'dark';
   saveDB(); applyTheme();
 attachSmartAC('milkSupplier', 'supplier');
+attachSmartAC('tradeSupplier', 'supplier');
 attachSmartAC('dirCust', 'customer');
 attachSmartAC('distCust', 'customer');
 attachSmartAC('quCust', 'customer');
@@ -1793,6 +1837,13 @@ function deductFromFridge() {
   renderAll();
 }
 
+function setDirMax() {
+  const prodId = document.getElementById('dirMat').value;
+  const avail = DB.fridge[prodId] || 0;
+  if (avail <= 0) return toast('لا توجد كمية متوفرة من هذا الصنف في براد المعمل');
+  document.getElementById('dirQty').value = avail;
+}
+
 function addDirectSale() {
   const prodId = document.getElementById('dirMat').value;
   const customer = document.getElementById('dirCust').value.trim() || 'زبون معمل';
@@ -1801,7 +1852,11 @@ function addDirectSale() {
   const cur = document.getElementById('dirCur').value;
   const pay = document.getElementById('dirPay').value;
   if (!qty || qty <= 0) return toast('أدخل الكمية');
-  DB.fridge[prodId] = Math.max(0, (DB.fridge[prodId] || 0) - qty);
+  const avail = DB.fridge[prodId] || 0;
+  if (qty > avail + 0.0001) {
+    return toast(`لا يمكن بيع أكثر من المتوفر بالمعمل! المتوفر بالبراد: ${fmt(avail)} ${getProd(prodId).unit}`);
+  }
+  DB.fridge[prodId] = Math.max(0, avail - qty);
   DB.sales.unshift({
     id: Date.now(), date: document.getElementById('dirDate').value || todayStr(), source: 'factory', channel: 'direct_factory',
     customer, prodId, qty, price, total: qty * price, cur, pay
@@ -1810,6 +1865,40 @@ function addDirectSale() {
   saveDB();
   document.getElementById('dirQty').value = '';
   toast('تم تسجيل المبيع المباشر');
+  renderAll();
+}
+
+function addTradePurchase() {
+  const prodId = document.getElementById('tradeMat').value;
+  const supplier = document.getElementById('tradeSupplier').value.trim() || 'مورد تجاري';
+  const qty = parseFloat(document.getElementById('tradeQty').value);
+  const price = parseFloat(document.getElementById('tradePrice').value) || 0;
+  const cur = document.getElementById('tradeCur').value;
+  const pay = document.getElementById('tradePay').value;
+  const date = document.getElementById('tradeDate').value || todayStr();
+  const note = document.getElementById('tradeNote').value.trim();
+  if (!qty || qty <= 0) return toast('أدخل الكمية بشكل صحيح');
+  if (!Array.isArray(DB.tradePurchases)) DB.tradePurchases = [];
+  DB.tradePurchases.unshift({ id: Date.now(), date, prodId, supplier, qty, price, total: qty * price, cur, pay, note });
+  DB.fridge[prodId] = (DB.fridge[prodId] || 0) + qty;
+  saveDB();
+  document.getElementById('tradeQty').value = '';
+  document.getElementById('tradePrice').value = '';
+  document.getElementById('tradeNote').value = '';
+  toast(`تم شراء ${fmt(qty)} ${getProd(prodId).unit} وإضافتها لبراد المعمل`);
+  renderAll();
+}
+
+function deleteTradePurchase(id) {
+  if (!Array.isArray(DB.tradePurchases)) return;
+  const idx = DB.tradePurchases.findIndex(t => t.id === id);
+  if (idx === -1) return;
+  const item = DB.tradePurchases[idx];
+  if (!confirm(`حذف شراء "${getProd(item.prodId).name}" (${fmt(item.qty)}) من "${item.supplier}" وخصمها من البراد؟`)) return;
+  DB.fridge[item.prodId] = Math.max(0, (DB.fridge[item.prodId] || 0) - item.qty);
+  DB.tradePurchases.splice(idx, 1);
+  saveDB();
+  toast('تم حذف الشراء التجاري وتحديث البراد');
   renderAll();
 }
 
@@ -2165,6 +2254,17 @@ function saveEditedRecord() {
   } else if (type === 'sale') {
     const item = DB.sales.find(s => s.id === id);
     if (!item) return;
+    if (item.source === 'factory') {
+      const availAfterRevert = (DB.fridge[newMat] || 0) + (item.prodId === newMat ? item.qty : 0);
+      if (newQty > availAfterRevert + 0.0001) {
+        return toast(`لا يمكن بيع أكثر من المتوفر بالمعمل! المتوفر: ${fmt(availAfterRevert)} ${getProd(newMat).unit}`);
+      }
+    } else if (DB.cars[item.source]) {
+      const availAfterRevert = (DB.cars[item.source][newMat] || 0) + (item.prodId === newMat ? item.qty : 0);
+      if (newQty > availAfterRevert + 0.0001) {
+        return toast(`لا يمكن تنزيل أكثر من المتوفر بالسيارة! المتوفر: ${fmt(availAfterRevert)} ${getProd(newMat).unit}`);
+      }
+    }
     // Revert old inventory
     if (item.source === 'factory') {
       DB.fridge[item.prodId] = (DB.fridge[item.prodId] || 0) + item.qty;
@@ -2557,7 +2657,8 @@ function calcFinancials(cur) {
   const otherSales = sales.filter(s => !getProd(s.prodId).isGhee).reduce((a, b) => a + b.total, 0);
   const totalSales = gheeSales + otherSales;
 
-  const milkCost = DB.milkIntakes.filter(m => inPeriod(m.date) && m.cur === cur).reduce((a, b) => a + b.total, 0);
+  const milkCost = DB.milkIntakes.filter(m => inPeriod(m.date) && m.cur === cur).reduce((a, b) => a + b.total, 0)
+    + (DB.tradePurchases || []).filter(t => inPeriod(t.date) && t.cur === cur).reduce((a, b) => a + b.total, 0);
   const gheeExp = DB.expenses.filter(e => inPeriod(e.date) && e.cur === cur && e.cat === 'ghee').reduce((a, b) => a + b.amount, 0);
   const otherExp = DB.expenses.filter(e => inPeriod(e.date) && e.cur === cur && e.cat !== 'ghee').reduce((a, b) => a + b.amount, 0);
 
@@ -2772,7 +2873,7 @@ function populateSelects() {
   ['milkMat'].forEach(id => { const el = document.getElementById(id); const v = el.value; el.innerHTML = rawOpts; if (v) el.value = v; });
   const bMat = document.getElementById('batchSupMat');
   if (bMat) { const bv = bMat.value; bMat.innerHTML = '<option value="all">كل أنواع الحليب</option>' + rawOpts; if (bv) bMat.value = bv; }
-  ['prodMat','starterMat','dirMat','loadMat','distMat'].forEach(id => { const el = document.getElementById(id); const v = el.value; el.innerHTML = prodOpts; if (v) el.value = v; });
+  ['prodMat','starterMat','dirMat','loadMat','distMat','tradeMat'].forEach(id => { const el = document.getElementById(id); const v = el.value; el.innerHTML = prodOpts; if (v) el.value = v; });
 
   const carSel = document.getElementById('activeCar');
   carSel.options[0].text = DB.settings.car1Name;
@@ -3066,6 +3167,19 @@ function renderAll() {
       </div>
     </div>`).join('') || '<div class="item-sub">لا توجد توزيعات مسجلة</div>';
 
+  // Trade Purchases List
+  const tradeEl = document.getElementById('tradeList');
+  if (tradeEl) {
+    tradeEl.innerHTML = (DB.tradePurchases || []).slice(0, 20).map(tr => `
+      <div class="list-item">
+        <div class="item-main">
+          <div class="item-title">${tr.supplier} • ${getProd(tr.prodId).name}</div>
+          <div class="item-sub num"><span class="date-txt">📅 ${tr.date}</span> • <b>${fmt(tr.qty)}</b> ${getProd(tr.prodId).unit} × ${fmt(tr.price)} = <b>${fmt(tr.total)} ${tr.cur}</b> (${tr.pay === 'cash' ? 'نقدي' : 'آجل'})${tr.note ? ' • ' + tr.note : ''}</div>
+        </div>
+        <button class="btn btn-danger btn-sm" onclick="deleteTradePurchase(${tr.id})">حذف</button>
+      </div>`).join('') || '<div class="item-sub">لا توجد مشتريات تجارية مسجلة بعد</div>';
+  }
+
   // Direct Factory Sales with Edit/Delete
   const directSalesRecent = DB.sales.filter(s => s.source === 'factory').slice(0, 15);
   document.getElementById('directSalesList').innerHTML = directSalesRecent.map(s => `
@@ -3124,13 +3238,15 @@ function renderAll() {
   const facOutSYP = DB.milkIntakes.filter(m => m.pay === 'cash' && m.cur === 'SYP').reduce((a, b) => a + b.total, 0)
     + DB.payments.filter(p => p.type === 'supplier' && p.cur === 'SYP').reduce((a, b) => a + b.amount, 0)
     + DB.expenses.filter(e => e.cur === 'SYP').reduce((a, b) => a + b.amount, 0)
-    + DB.withdrawals.filter(w => w.src === 'factory' && w.cur === 'SYP').reduce((a, b) => a + b.amount, 0);
+    + DB.withdrawals.filter(w => w.src === 'factory' && w.cur === 'SYP').reduce((a, b) => a + b.amount, 0)
+    + (DB.tradePurchases || []).filter(t => t.pay === 'cash' && t.cur === 'SYP').reduce((a, b) => a + b.total, 0);
   const facInUSD = DB.sales.filter(s => s.source === 'factory' && s.pay === 'cash' && s.cur === 'USD').reduce((a, b) => a + b.total, 0)
     + DB.payments.filter(p => (p.type === 'shop' || p.dest === 'factory') && p.cur === 'USD').reduce((a, b) => a + b.amount, 0);
   const facOutUSD = DB.milkIntakes.filter(m => m.pay === 'cash' && m.cur === 'USD').reduce((a, b) => a + b.total, 0)
     + DB.payments.filter(p => p.type === 'supplier' && p.cur === 'USD').reduce((a, b) => a + b.amount, 0)
     + DB.expenses.filter(e => e.cur === 'USD').reduce((a, b) => a + b.amount, 0)
-    + DB.withdrawals.filter(w => w.src === 'factory' && w.cur === 'USD').reduce((a, b) => a + b.amount, 0);
+    + DB.withdrawals.filter(w => w.src === 'factory' && w.cur === 'USD').reduce((a, b) => a + b.amount, 0)
+    + (DB.tradePurchases || []).filter(t => t.pay === 'cash' && t.cur === 'USD').reduce((a, b) => a + b.total, 0);
   document.getElementById('kpiFacBoxSYP').textContent = fmt(facInSYP - facOutSYP) + ' ل.س';
   document.getElementById('kpiFacBoxUSD').textContent = fmt(facInUSD - facOutUSD) + ' $';
 

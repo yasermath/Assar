@@ -252,6 +252,19 @@
     }
     .toast.show { opacity: 1; }
 
+    .ac-wrap { position: relative; }
+    .ac-list {
+      position: absolute; top: 100%; left: 0; right: 0; z-index: 60;
+      background: var(--surface); border: 1px solid var(--primary);
+      border-radius: 10px; max-height: 180px; overflow-y: auto;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.18); margin-top: 4px;
+    }
+    .ac-item {
+      padding: 10px 12px; font-size: 13px; font-weight: 700;
+      border-bottom: 1px solid var(--border); cursor: pointer;
+    }
+    .ac-item:last-child { border-bottom: none; }
+    .ac-item:active, .ac-item:hover { background: var(--primary-light); color: var(--primary); }
     .hidden { display: none !important; }
     .num { direction: ltr; unicode-bidi: embed; font-variant-numeric: tabular-nums; }
     .date-txt { font-size: 15px !important; font-weight: 800 !important; color: var(--text) !important; direction: ltr; unicode-bidi: embed; display: inline-block; }
@@ -342,33 +355,15 @@
       </div>
     </div>
 
-    <div class="card">
+    <div class="card" style="border-color:var(--gold);">
       <div class="card-head">
-        <div class="card-title">ملخص اليوم</div>
+        <div class="card-title">📊 مؤشر مردود الحليب اليوم</div>
         <span class="badge badge-syp num" id="todayBadge"></span>
       </div>
-      <div class="grid-2">
-        <div class="kpi">
-          <div class="kpi-label">مبيعات اليوم (ل.س)</div>
-          <div class="kpi-val num" style="color:var(--primary);" id="kpiSalesSYP">0</div>
-          <div class="kpi-sub">نقدي + آجل</div>
-        </div>
-        <div class="kpi">
-          <div class="kpi-label">مبيعات اليوم ($)</div>
-          <div class="kpi-val num" style="color:var(--usd);" id="kpiSalesUSD">0</div>
-          <div class="kpi-sub">نقدي + آجل</div>
-        </div>
-        <div class="kpi">
-          <div class="kpi-label">مصاريف اليوم</div>
-          <div class="kpi-val num" style="color:var(--danger);" id="kpiExpSYP">0 ل.س</div>
-          <div class="kpi-sub num" id="kpiExpUSD">0 $</div>
-        </div>
-        <div class="kpi">
-          <div class="kpi-label">مؤشر مردود الحليب اليوم</div>
-          <div class="kpi-val num" style="color:var(--gold);font-size:13px;" id="kpiYield">المستلم: 0 كغ | المنتج: 0 كغ</div>
-          <div class="kpi-sub num" style="font-weight:700;color:var(--primary);" id="kpiMilkRem">الفرق (مستلم − منتج): 0 كغ</div>
-          <div class="kpi-sub num" id="kpiCreamYield">حليب مستخدم: 0 كغ | باقي: 0 كغ</div>
-        </div>
+      <div class="kpi" style="border-color:var(--gold);background:var(--gold-light);">
+        <div class="kpi-val num" style="color:var(--gold);font-size:15px;" id="kpiYield">المستلم: 0 كغ | المنتج: 0 كغ</div>
+        <div class="kpi-sub num" style="font-size:13px;font-weight:800;color:var(--primary);margin-top:4px;" id="kpiMilkRem">الفرق (مستلم − منتج): 0 كغ</div>
+        <div class="kpi-sub num" style="font-size:13px;font-weight:700;margin-top:4px;" id="kpiCreamYield">حليب مستخدم: 0 كغ | باقي: 0 كغ</div>
       </div>
     </div>
 
@@ -449,6 +444,7 @@
       <button class="subtab" onclick="switchSub('factory','prod',this)">التصنيع</button>
       <button class="subtab" onclick="switchSub('factory','fridge',this)">البراد والتخثير</button>
       <button class="subtab" onclick="switchSub('factory','direct',this)">مبيع المعمل</button>
+      <button class="subtab" onclick="switchSub('factory','customers',this)">ذمم الزبائن</button>
     </div>
 
     <div id="sub-factory-milk">
@@ -564,7 +560,10 @@
 
     <div id="sub-factory-prod" class="hidden">
       <div class="card">
-        <div class="card-head"><div class="card-title">تسجيل إنتاج جديد (يضاف لبراد المعمل)</div></div>
+        <div class="card-head">
+          <div class="card-title">تسجيل إنتاج جديد (يضاف لبراد المعمل)</div>
+          <span class="badge badge-gold num" id="prodAvailMilkBadge">حليب متوفر: 0 كغ</span>
+        </div>
         <div class="form-row">
           <div><label>المنتج المصنّع</label><select id="prodMat" onchange="autoFillProdPrice()"></select></div>
           <div><label>الكمية المنتجة (عدد / كغ)</label><input id="prodQty" type="number" step="0.1" placeholder="0" /></div>
@@ -640,6 +639,13 @@
         <div id="directSalesList"></div>
       </div>
     </div>
+
+    <div id="sub-factory-customers" class="hidden">
+      <div class="card">
+        <div class="card-head"><div class="card-title">ذمم زبائن المعمل (اضغط على الزبون للتسديد والكشف)</div></div>
+        <div id="factoryCustomersLedger"></div>
+      </div>
+    </div>
   </section>
 
   <!-- 3. VEHICLES -->
@@ -647,6 +653,7 @@
     <div class="subtabs">
       <button class="subtab active" onclick="switchSub('cars','load',this)">التحميل للسيارة</button>
       <button class="subtab" onclick="switchSub('cars','dist',this)">التوزيع والمبيع</button>
+      <button class="subtab" onclick="switchSub('cars','customers',this)">ذمم الزبائن</button>
       <button class="subtab" onclick="switchSub('cars','settle',this)">تصفية اليومية</button>
     </div>
 
@@ -734,6 +741,13 @@
       <div class="card">
         <div class="card-head"><div class="card-title">سجل توزيعات هذه السيارة</div></div>
         <div id="carDistList"></div>
+      </div>
+    </div>
+
+    <div id="sub-cars-customers" class="hidden">
+      <div class="card">
+        <div class="card-head"><div class="card-title">ذمم زبائن السيارة (اضغط على الزبون للتسديد والكشف)</div></div>
+        <div id="carCustomersLedger"></div>
       </div>
     </div>
 
@@ -1312,6 +1326,68 @@ function toast(msg) {
 function getProd(id) { return DB.products.find(p => p.id === id) || { name: id, unit: '', kg: 1 }; }
 function getRaw(id) { return DB.rawMaterials.find(r => r.id === id) || { name: id, unit: 'كغ' }; }
 
+function getAvailableMilkKg() {
+  const totalIn = DB.milkIntakes.reduce((a, b) => a + (b.qty || 0), 0);
+  const totalUsed = DB.productions.filter(p => p.qty > 0).reduce((a, b) => {
+    const used = (b.milkUsed && b.milkUsed > 0) ? b.milkUsed : (b.qty * (getProd(b.prodId).kg || 1));
+    return a + used;
+  }, 0);
+  return Math.max(0, totalIn - totalUsed);
+}
+
+/* Smart Arabic Autocomplete (ignores أ/إ/آ and ة/ه differences) */
+function normAr(s) {
+  return String(s || '').trim().toLowerCase()
+    .replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي')
+    .replace(/[\u064B-\u065F]/g, '').replace(/\s+/g, ' ');
+}
+function getAllSupplierNames() {
+  const set = new Set();
+  DB.milkIntakes.forEach(m => { if (m.supplier) set.add(m.supplier.trim()); });
+  DB.payments.filter(p => p.type === 'supplier').forEach(p => { if (p.party) set.add(p.party.trim()); });
+  return [...set].sort();
+}
+function getAllCustomerNames() {
+  const set = new Set();
+  DB.sales.filter(s => s.channel !== 'damaged' && s.channel !== 'return_fridge' && s.channel !== 'shop').forEach(s => { if (s.customer) set.add(s.customer.trim()); });
+  DB.payments.filter(p => p.type === 'customer').forEach(p => { if (p.party) set.add(p.party.trim()); });
+  return [...set].sort();
+}
+function attachSmartAC(inputId, type) {
+  const inp = document.getElementById(inputId);
+  if (!inp || inp.dataset.acReady) return;
+  inp.dataset.acReady = '1';
+  inp.removeAttribute('list');
+  inp.setAttribute('autocomplete', 'off');
+  const wrap = document.createElement('div');
+  wrap.className = 'ac-wrap';
+  inp.parentNode.insertBefore(wrap, inp);
+  wrap.appendChild(inp);
+  const box = document.createElement('div');
+  box.className = 'ac-list hidden';
+  wrap.appendChild(box);
+
+  function show() {
+    const q = normAr(inp.value);
+    const list = type === 'supplier' ? getAllSupplierNames() : getAllCustomerNames();
+    const matches = list.filter(name => !q || normAr(name).includes(q)).slice(0, 8);
+    if (!matches.length) { box.classList.add('hidden'); return; }
+    box.innerHTML = matches.map(n => `<div class="ac-item">${n}</div>`).join('');
+    box.querySelectorAll('.ac-item').forEach(el => {
+      el.onmousedown = (e) => {
+        e.preventDefault();
+        inp.value = el.textContent;
+        box.classList.add('hidden');
+        inp.dispatchEvent(new Event('change'));
+      };
+    });
+    box.classList.remove('hidden');
+  }
+  inp.addEventListener('focus', show);
+  inp.addEventListener('input', show);
+  inp.addEventListener('blur', () => setTimeout(() => box.classList.add('hidden'), 180));
+}
+
 /* Theme */
 function applyTheme() {
   document.documentElement.setAttribute('data-theme', DB.settings.theme === 'dark' ? 'dark' : 'light');
@@ -1319,6 +1395,11 @@ function applyTheme() {
 function toggleTheme() {
   DB.settings.theme = DB.settings.theme === 'dark' ? 'light' : 'dark';
   saveDB(); applyTheme();
+attachSmartAC('milkSupplier', 'supplier');
+attachSmartAC('dirCust', 'customer');
+attachSmartAC('distCust', 'customer');
+attachSmartAC('quCust', 'customer');
+attachSmartAC('custPayName', 'customer');
 }
 
 /* Navigation & Safe Mobile Back Handling */
@@ -1636,6 +1717,12 @@ function addProduction() {
   const creamDest = document.getElementById('creamDest').value;
   const note = document.getElementById('prodNote').value.trim();
   if (!qty || qty <= 0) return toast('أدخل الكمية المنتجة');
+  const availMilk = getAvailableMilkKg();
+  if (availMilk <= 0) return toast('لا يوجد حليب متوفر في المعمل للتصنيع! استلم حليب أولاً');
+  const reqMilk = milkUsed > 0 ? milkUsed : (qty * (getProd(prodId).kg || 1));
+  if (reqMilk > availMilk + 0.001) {
+    return toast(`كمية الحليب المطلوبة (${fmt(reqMilk)} كغ) أكبر من المتوفر بالمعمل (${fmt(availMilk)} كغ)`);
+  }
   const date = document.getElementById('prodDate').value || todayStr();
   const total = qty * price;
   DB.productions.unshift({ id: Date.now(), date, prodId, qty, milkUsed, price, cur, total, creamDest, note });
@@ -2304,9 +2391,29 @@ function openCustomerStatement(custName) {
       <div class="kpi"><div class="kpi-label">إجمالي الآجل عليه</div><div class="kpi-val num" style="font-size:14px;">${fmt(creditSYP)} ل.س</div><div class="kpi-sub num">${fmt(creditUSD)} $</div></div>
       <div class="kpi"><div class="kpi-label">إجمالي ما دفعه</div><div class="kpi-val num" style="color:var(--primary);font-size:14px;">${fmt(paidSYP)} ل.س</div><div class="kpi-sub num">${fmt(paidUSD)} $</div></div>
     </div>
-    <div class="kpi" style="margin-bottom:12px;border-color:var(--gold);background:var(--gold-light);">
+    <div class="kpi" style="margin-bottom:10px;border-color:var(--gold);background:var(--gold-light);">
       <div class="kpi-label">الرصيد المتبقي عليه</div>
       <div class="kpi-val num" style="color:var(--gold);">${fmt(creditSYP - paidSYP)} ل.س &nbsp;|&nbsp; ${fmt(creditUSD - paidUSD)} $</div>
+    </div>
+
+    <button class="btn btn-primary" style="margin-bottom:10px;" onclick="document.getElementById('stmtPayBox').classList.toggle('hidden')">💵 تسديد دفعة لهذا الزبون</button>
+    <div id="stmtPayBox" class="card hidden" style="border-color:var(--primary);background:var(--surface-2);margin-bottom:12px;">
+      <div class="form-row">
+        <div><label>المبلغ المقبوض</label><input id="stmtPayAmt" type="number" placeholder="0" /></div>
+        <div><label>العملة</label><select id="stmtPayCur"><option value="SYP">ليرة سورية</option><option value="USD">دولار</option></select></div>
+      </div>
+      <div class="form-row">
+        <div><label>إلى صندوق</label>
+          <select id="stmtPayDest">
+            <option value="factory">صندوق المعمل</option>
+            <option value="shop">صندوق الدكان</option>
+            <option value="car1">${DB.settings.car1Name}</option>
+            <option value="car2">${DB.settings.car2Name}</option>
+          </select>
+        </div>
+        <div><label>التاريخ</label><input id="stmtPayDate" type="date" value="${todayStr()}" /></div>
+      </div>
+      <button class="btn btn-gold" style="width:100%;" onclick="payFromCustStatement()">تأكيد قبض الدفعة</button>
     </div>
     <div style="font-size:12px;font-weight:800;margin-bottom:6px;color:var(--primary);">سجل الدفعات التي دفعها (${pays.length})</div>
     ${pays.length ? pays.map(p => `
@@ -2329,6 +2436,20 @@ function openCustomerStatement(custName) {
   `;
   document.getElementById('custStmtBody').innerHTML = htmlStr;
   openModal('custStatementModal');
+}
+
+function payFromCustStatement() {
+  const party = window._activeCustStmt;
+  const amount = parseFloat(document.getElementById('stmtPayAmt').value);
+  const cur = document.getElementById('stmtPayCur').value;
+  const dest = document.getElementById('stmtPayDest').value || 'factory';
+  const date = document.getElementById('stmtPayDate').value || todayStr();
+  if (!party || !amount || amount <= 0) return toast('أدخل المبلغ المقبوض');
+  DB.payments.unshift({ id: Date.now(), date, type: 'customer', party, amount, cur, dest });
+  saveDB();
+  toast(`تم قبض ${fmt(amount)} ${cur} من ${party} وإضافتها إلى ${destNameAr(dest)}`);
+  renderAll();
+  openCustomerStatement(party);
 }
 
 function shareCustStmtWA() {
@@ -2814,13 +2935,9 @@ function renderAll() {
   document.getElementById('lblShopMgrHome').textContent = DB.settings.shopManager;
   document.getElementById('shopCardTitle').textContent = `حساب الدكان (${DB.settings.shopManager})`;
 
-  // Home KPIs
-  const tSales = DB.sales.filter(s => s.date === t && s.channel !== 'damaged' && s.channel !== 'return_fridge');
-  document.getElementById('kpiSalesSYP').textContent = fmt(tSales.filter(s => s.cur === 'SYP').reduce((a, b) => a + b.total, 0));
-  document.getElementById('kpiSalesUSD').textContent = fmt(tSales.filter(s => s.cur === 'USD').reduce((a, b) => a + b.total, 0));
-  const tExp = DB.expenses.filter(e => e.date === t);
-  document.getElementById('kpiExpSYP').textContent = fmt(tExp.filter(e => e.cur === 'SYP').reduce((a, b) => a + b.amount, 0)) + ' ل.س';
-  document.getElementById('kpiExpUSD').textContent = fmt(tExp.filter(e => e.cur === 'USD').reduce((a, b) => a + b.amount, 0)) + ' $';
+  // Update available milk badge in Production
+  const availMilkEl = document.getElementById('prodAvailMilkBadge');
+  if (availMilkEl) availMilkEl.textContent = `حليب متوفر: ${fmt(getAvailableMilkKg())} كغ`;
 
   // Milk Yield (Received Milk vs Produced Materials + Milk Used)
   const milkKg = DB.milkIntakes.filter(m => m.date === t).reduce((a, b) => a + b.qty, 0);
@@ -3092,7 +3209,7 @@ function renderAll() {
   }
 
   const custMap = getCustomersBalances();
-  document.getElementById('customersLedger').innerHTML = Object.entries(custMap).map(([k, v]) => {
+  const custLedgerHtml = Object.entries(custMap).map(([k, v]) => {
     const pays = DB.payments.filter(p => p.type === 'customer' && p.party === k);
     const paidSYP = pays.filter(p => p.cur === 'SYP').reduce((a, b) => a + b.amount, 0);
     const paidUSD = pays.filter(p => p.cur === 'USD').reduce((a, b) => a + b.amount, 0);
@@ -3108,11 +3225,20 @@ function renderAll() {
       </div>
     </div>`;
   }).join('') || '<div class="item-sub">لا توجد ذمم زبائن</div>';
+  ['customersLedger', 'factoryCustomersLedger', 'carCustomersLedger'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = custLedgerHtml;
+  });
 
   // Expenses & Employees
-  document.getElementById('expList').innerHTML = DB.expenses.slice(0, 12).map(e => `
-    <div class="list-item"><div class="item-main"><div class="item-title">${e.desc}</div><div class="item-sub"><span class="date-txt">📅 ${e.date}</span> • ${e.cat}</div></div>
-    <div class="item-end num" style="color:var(--danger);"><b>${fmt(e.amount)} ${e.cur}</b></div></div>`).join('') || '<div class="item-sub">لا توجد مصاريف</div>';
+  document.getElementById('expList').innerHTML = DB.expenses.slice(0, 20).map(e => `
+    <div class="list-item">
+      <div class="item-main"><div class="item-title">${e.desc}</div><div class="item-sub"><span class="date-txt">📅 ${e.date}</span> • ${e.cat}</div></div>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <b class="num" style="color:var(--danger);">${fmt(e.amount)} ${e.cur}</b>
+        <button class="btn btn-danger btn-sm" onclick="if(confirm('حذف هذا المصروف؟')){DB.expenses=DB.expenses.filter(x=>x.id!==${e.id});saveDB();renderAll();toast('تم حذف المصروف');}">حذف</button>
+      </div>
+    </div>`).join('') || '<div class="item-sub">لا توجد مصاريف</div>';
 
   document.getElementById('empList').innerHTML = DB.employees.map(e => `
     <div class="list-item"><div class="item-main"><div class="item-title">${e.name}</div><div class="item-sub num">راتب: ${fmt(e.salary)} | سلف: ${fmt(e.advances)} ${e.cur}</div></div>

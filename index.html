@@ -386,7 +386,7 @@
       </div>
 
       <!-- ملخص الأرقام السريع -->
-      <div class="grid-3" style="margin-bottom:10px;">
+      <div class="grid-3">
         <div class="kpi">
           <div class="kpi-label">براد المعمل</div>
           <div class="kpi-val num" id="kpiFridgeCount">0</div>
@@ -402,18 +402,6 @@
           <div class="kpi-val num" id="kpiCar2Count">0</div>
           <div class="kpi-sub">حمولة حالية</div>
         </div>
-      </div>
-
-      <!-- 2. شو تم بالبراد -->
-      <div style="margin-bottom:10px;">
-        <div style="font-size:13px;font-weight:800;color:var(--primary);margin-bottom:4px;">❄️ شو تم بالبراد الآن:</div>
-        <div id="homeFridgeDetails" style="background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:8px 10px;"></div>
-      </div>
-
-      <!-- 3. شو تم بالسيارات -->
-      <div>
-        <div style="font-size:13px;font-weight:800;color:var(--usd);margin-bottom:4px;">🚚 شو تم بالسيارات الآن:</div>
-        <div id="homeCarsDetails" style="background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:8px 10px;"></div>
       </div>
     </div>
 
@@ -2865,37 +2853,7 @@ function renderAll() {
     document.getElementById('homeMilkTodayDetails').textContent = 'لا توجد توريدات حليب مسجلة اليوم';
   }
 
-  // Home Daily Report: What remains in Fridge
-  const fridgeEntries = Object.entries(DB.fridge).filter(([, q]) => q > 0);
-  document.getElementById('homeFridgeDetails').innerHTML = fridgeEntries.length
-    ? fridgeEntries.map(([id, q]) => `
-        <div class="list-item" style="padding:6px 0;">
-          <div class="item-main"><div class="item-title">${getProd(id).name}</div></div>
-          <div class="item-end num" style="font-size:15px;color:var(--primary);"><b>${fmt(q)}</b> ${getProd(id).unit}</div>
-        </div>`).join('')
-    : '<div class="item-sub">البراد فارغ حالياً</div>';
 
-  // Home Daily Report: What remains in Cars
-  const car1Entries = Object.entries(DB.cars.car1).filter(([, q]) => q > 0);
-  const car2Entries = Object.entries(DB.cars.car2).filter(([, q]) => q > 0);
-  let carsHtml = '';
-  if (car1Entries.length) {
-    carsHtml += `<div style="font-size:12px;font-weight:800;color:var(--muted);margin-bottom:2px;">${DB.settings.car1Name}:</div>`;
-    carsHtml += car1Entries.map(([id, q]) => `
-      <div class="list-item" style="padding:5px 0;">
-        <div class="item-main"><div class="item-title">${getProd(id).name}</div></div>
-        <div class="item-end num" style="font-size:15px;color:var(--usd);"><b>${fmt(q)}</b> ${getProd(id).unit}</div>
-      </div>`).join('');
-  }
-  if (car2Entries.length) {
-    carsHtml += `<div style="font-size:12px;font-weight:800;color:var(--muted);margin:${car1Entries.length ? '8px' : '0'} 0 2px;">${DB.settings.car2Name}:</div>`;
-    carsHtml += car2Entries.map(([id, q]) => `
-      <div class="list-item" style="padding:5px 0;">
-        <div class="item-main"><div class="item-title">${getProd(id).name}</div></div>
-        <div class="item-end num" style="font-size:15px;color:var(--usd);"><b>${fmt(q)}</b> ${getProd(id).unit}</div>
-      </div>`).join('');
-  }
-  document.getElementById('homeCarsDetails').innerHTML = carsHtml || '<div class="item-sub">لا توجد حمولة متبقية بالسيارات حالياً</div>';
 
   const shopBal = getShopBalance();
   document.getElementById('kpiShopSYP').textContent = fmt(shopBal.SYP);

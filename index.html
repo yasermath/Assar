@@ -1383,10 +1383,6 @@ function getAllSupplierNames() {
   const set = new Set();
   DB.milkIntakes.forEach(m => { if (m.supplier) set.add(m.supplier.trim()); });
   (DB.tradePurchases || []).forEach(t => { if (t.supplier) set.add(t.supplier.trim()); });
-  (DB.tradePurchases || []).filter(t => t.pay === 'credit').forEach(t => {
-    if (!map[t.supplier]) map[t.supplier] = { SYP: 0, USD: 0, kgWeek: 0, unpricedKg: 0 };
-    map[t.supplier][t.cur] += t.total;
-  });
   DB.payments.filter(p => p.type === 'supplier').forEach(p => { if (p.party) set.add(p.party.trim()); });
   return [...set].sort();
 }
@@ -1438,12 +1434,6 @@ function applyTheme() {
 function toggleTheme() {
   DB.settings.theme = DB.settings.theme === 'dark' ? 'light' : 'dark';
   saveDB(); applyTheme();
-attachSmartAC('milkSupplier', 'supplier');
-attachSmartAC('tradeSupplier', 'supplier');
-attachSmartAC('dirCust', 'customer');
-attachSmartAC('distCust', 'customer');
-attachSmartAC('quCust', 'customer');
-attachSmartAC('custPayName', 'customer');
 }
 
 /* Navigation & Safe Mobile Back Handling */
@@ -2847,6 +2837,10 @@ function getSuppliersBalances() {
     }
     if ((new Date() - new Date(m.date + 'T00:00:00')) / 86400000 <= 15) map[m.supplier].kgWeek += m.qty;
   });
+  (DB.tradePurchases || []).filter(t => t.pay === 'credit').forEach(t => {
+    if (!map[t.supplier]) map[t.supplier] = { SYP: 0, USD: 0, kgWeek: 0, unpricedKg: 0 };
+    map[t.supplier][t.cur] += t.total;
+  });
   DB.payments.filter(p => p.type === 'supplier').forEach(p => {
     if (!map[p.party]) map[p.party] = { SYP: 0, USD: 0, kgWeek: 0, unpricedKg: 0 };
     map[p.party][p.cur] -= p.amount;
@@ -2855,13 +2849,20 @@ function getSuppliersBalances() {
 }
 function getCustomersBalances() {
   const map = {};
-  DB.sales.filter(s => s.pay === 'credit' && s.channel !== 'shop').forEach(s => {
-    if (!map[s.customer]) map[s.customer] = { SYP: 0, USD: 0 };
-    map[s.customer][s.cur] += s.total;
+  DB.sales.filter(s => s.channel !== 'shop' && s.channel !== 'damaged' && s.channel !== 'return_fridge' && s.customer).forEach(s => {
+    const c = s.customer.trim();
+    if (!map[c]) map[c] = { SYP: 0, USD: 0, totalSYP: 0, totalUSD: 0, sources: new Set() };
+    map[c].sources.add(s.source || 'factory');
+    if (s.cur === 'USD') map[c].totalUSD += s.total;
+    else map[c].totalSYP += s.total;
+    if (s.pay === 'credit') {
+      map[c][s.cur] += s.total;
+    }
   });
-  DB.payments.filter(p => p.type === 'customer').forEach(p => {
-    if (!map[p.party]) map[p.party] = { SYP: 0, USD: 0 };
-    map[p.party][p.cur] -= p.amount;
+  DB.payments.filter(p => p.type === 'customer' && p.party).forEach(p => {
+    const c = p.party.trim();
+    if (!map[c]) map[c] = { SYP: 0, USD: 0, totalSYP: 0, totalUSD: 0, sources: new Set() };
+    map[c][p.cur] -= p.amount;
   });
   return map;
 }
@@ -3325,26 +3326,37 @@ function renderAll() {
   }
 
   const custMap = getCustomersBalances();
-  const custLedgerHtml = Object.entries(custMap).map(([k, v]) => {
-    const pays = DB.payments.filter(p => p.type === 'customer' && p.party === k);
-    const paidSYP = pays.filter(p => p.cur === 'SYP').reduce((a, b) => a + b.amount, 0);
-    const paidUSD = pays.filter(p => p.cur === 'USD').reduce((a, b) => a + b.amount, 0);
-    const safeK = k.replace(/'/g, "\\'");
-    return `
-    <div class="list-item" style="cursor:pointer;" onclick="openCustomerStatement('${safeK}')">
-      <div class="item-main">
-        <div class="item-title">${k}</div>
-        <div class="item-sub num">دفع: ${fmt(paidSYP)} ل.س${paidUSD ? ' | ' + fmt(paidUSD) + ' $' : ''} (${pays.length} دفعة) • اضغط للتفاصيل</div>
-      </div>
-      <div class="item-end num">
-        <b style="color:var(--gold);">${fmt(v.SYP)} ل.س</b>${v.USD ? `<br><span style="color:var(--usd);">${fmt(v.USD)} $</span>` : ''}
-      </div>
-    </div>`;
-  }).join('') || '<div class="item-sub">لا توجد ذمم زبائن</div>';
-  ['customersLedger', 'factoryCustomersLedger', 'carCustomersLedger'].forEach(id => {
-    const el = document.getElementById(id);
-    if (el) el.innerHTML = custLedgerHtml;
-  });
+  function buildCustRows(entries, emptyMsg) {
+    if (!entries.length) return `<div class="item-sub">${emptyMsg}</div>`;
+    return entries.map(([k, v]) => {
+      const pays = DB.payments.filter(p => p.type === 'customer' && p.party === k);
+      const paidSYP = pays.filter(p => p.cur === 'SYP').reduce((a, b) => a + b.amount, 0);
+      const paidUSD = pays.filter(p => p.cur === 'USD').reduce((a, b) => a + b.amount, 0);
+      const safeK = k.replace(/'/g, "\\'");
+      const hasDebt = (v.SYP > 0 || v.USD > 0);
+      const debtBadge = hasDebt
+        ? `<b style="color:var(--gold);">${fmt(v.SYP)} ل.س</b>${v.USD ? `<br><span style="color:var(--usd);">${fmt(v.USD)} $</span>` : ''}`
+        : `<span class="badge badge-syp">خالص (0)</span>`;
+      return `
+      <div class="list-item" style="cursor:pointer;" onclick="openCustomerStatement('${safeK}')">
+        <div class="item-main">
+          <div class="item-title">${k}</div>
+          <div class="item-sub num">مشتريات: ${fmt(v.totalSYP)} ل.س${v.totalUSD ? ' | ' + fmt(v.totalUSD) + ' $' : ''} • دفعات: ${fmt(paidSYP)} ل.س • اضغط للتسديد والكشف</div>
+        </div>
+        <div class="item-end num">${debtBadge}</div>
+      </div>`;
+    }).join('');
+  }
+  const allCustEntries = Object.entries(custMap);
+  const facCustEntries = allCustEntries.filter(([, v]) => v.sources.has('factory'));
+  const carCustEntries = allCustEntries.filter(([, v]) => v.sources.has(car));
+
+  const elAll = document.getElementById('customersLedger');
+  if (elAll) elAll.innerHTML = buildCustRows(allCustEntries, 'لا يوجد زبائن مسجلون بعد');
+  const elFac = document.getElementById('factoryCustomersLedger');
+  if (elFac) elFac.innerHTML = buildCustRows(facCustEntries, 'لا يوجد زبائن مسجلون لمبيع المعمل بعد');
+  const elCar = document.getElementById('carCustomersLedger');
+  if (elCar) elCar.innerHTML = buildCustRows(carCustEntries, 'لا يوجد زبائن مسجلون لهذه السيارة بعد');
 
   // Expenses & Employees
   document.getElementById('expList').innerHTML = DB.expenses.slice(0, 20).map(e => `
@@ -3386,6 +3398,12 @@ if ('serviceWorker' in navigator) {
 // Init
 document.querySelectorAll('.date-input').forEach(el => { if (!el.value) el.value = todayStr(); });
 applyTheme();
+attachSmartAC('milkSupplier', 'supplier');
+attachSmartAC('tradeSupplier', 'supplier');
+attachSmartAC('dirCust', 'customer');
+attachSmartAC('distCust', 'customer');
+attachSmartAC('quCust', 'customer');
+attachSmartAC('custPayName', 'customer');
 initPin();
 try {
   const savedPage = JSON.parse(localStorage.getItem('dairy_last_page') || 'null');

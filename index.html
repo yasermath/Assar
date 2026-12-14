@@ -135,18 +135,35 @@
     .badge-gold { background: var(--gold-light); color: var(--gold); }
     .badge-danger { background: var(--danger-light); color: var(--danger); }
 
-    /* Subtabs */
+    /* Subtabs - Easy Visible Grid */
     .subtabs {
-      display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 12px;
-      scrollbar-width: none;
+      display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 4px; margin-bottom: 12px;
     }
-    .subtabs::-webkit-scrollbar { display: none; }
     .subtab {
-      flex-shrink: 0; padding: 8px 13px; border-radius: 99px;
+      flex: 1 1 auto; min-width: 96px; padding: 10px 10px; border-radius: 12px;
       border: 1px solid var(--border); background: var(--surface);
-      color: var(--muted); font-size: 12px; font-weight: 700; cursor: pointer;
+      color: var(--text); font-size: 13px; font-weight: 800; cursor: pointer;
+      text-align: center; box-shadow: var(--shadow);
     }
     .subtab.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    /* Quick Actions Grid on Home */
+    .quick-grid {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px;
+    }
+    .quick-btn {
+      display: flex; align-items: center; gap: 8px; padding: 12px 10px;
+      border-radius: 13px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--text);
+      font-size: 13px; font-weight: 800; cursor: pointer; font-family: inherit;
+      text-align: right;
+    }
+    .quick-btn:active { transform: scale(0.97); }
+    .quick-ic {
+      width: 34px; height: 34px; border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 17px; flex-shrink: 0; background: var(--primary-light);
+    }
 
     /* Forms */
     .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
@@ -192,7 +209,7 @@
     .nav-btn {
       background: none; border: none; color: var(--muted);
       display: flex; flex-direction: column; align-items: center; justify-content: center;
-      gap: 3px; font-size: 10px; font-weight: 700; cursor: pointer; font-family: inherit;
+      gap: 3px; font-size: 11px; font-weight: 800; cursor: pointer; font-family: inherit;
       border-radius: 10px; padding: 4px 2px;
     }
     .nav-btn.active { color: var(--primary); background: var(--primary-light); }
@@ -237,6 +254,9 @@
 
     .hidden { display: none !important; }
     .num { direction: ltr; unicode-bidi: embed; font-variant-numeric: tabular-nums; }
+    .date-txt { font-size: 15px !important; font-weight: 800 !important; color: var(--text) !important; direction: ltr; unicode-bidi: embed; display: inline-block; }
+    input[type="date"] { font-size: 16px !important; font-weight: 800 !important; }
+    #todayBadge { font-size: 14px !important; padding: 4px 10px !important; }
     @media print {
       .topbar, .bottom-nav, .no-print { display: none !important; }
       body { padding: 0; background: #fff; color: #000; }
@@ -306,6 +326,23 @@
     </div>
 
     <div class="card">
+      <div class="card-head" style="margin-bottom:10px;">
+        <div class="card-title">الوصول السريع</div>
+        <span class="badge badge-syp">ضغطة واحدة</span>
+      </div>
+      <div class="quick-grid">
+        <button class="quick-btn" onclick="goTab('factory', false, 'milk')"><span class="quick-ic">🥛</span><span>استلام حليب</span></button>
+        <button class="quick-btn" onclick="goTab('factory', false, 'prod')"><span class="quick-ic">🧀</span><span>تسجيل تصنيع</span></button>
+        <button class="quick-btn" onclick="goTab('cars', false, 'load')"><span class="quick-ic">🚚</span><span>تحميل السيارة</span></button>
+        <button class="quick-btn" onclick="goTab('cars', false, 'dist')"><span class="quick-ic">📦</span><span>تنزيل / توزيع</span></button>
+        <button class="quick-btn" onclick="goTab('factory', false, 'suppliers')"><span class="quick-ic">📒</span><span>حساب الحلابة</span></button>
+        <button class="quick-btn" onclick="goTab('shop', false, 'store')"><span class="quick-ic">🏪</span><span>حساب الدكان</span></button>
+        <button class="quick-btn" onclick="goTab('shop', false, 'customers')"><span class="quick-ic">👥</span><span>ذمم الزبائن</span></button>
+        <button class="quick-btn" onclick="goTab('exp', false, 'list')"><span class="quick-ic">💸</span><span>تسجيل مصروف</span></button>
+      </div>
+    </div>
+
+    <div class="card">
       <div class="card-head">
         <div class="card-title">ملخص اليوم</div>
         <span class="badge badge-syp num" id="todayBadge"></span>
@@ -335,12 +372,21 @@
       </div>
     </div>
 
-    <div class="card">
+    <div class="card" style="border-color:var(--primary);">
       <div class="card-head">
-        <div class="card-title">جرد البراد والسيارات الآن</div>
+        <div class="card-title">📋 التقرير اليومي (المستلم والمتبقي الآن)</div>
         <button class="btn btn-outline btn-sm" onclick="shareDailySummaryWA()">واتساب</button>
       </div>
-      <div class="grid-3">
+
+      <!-- 1. إجمالي المستلم من الحليب اليوم -->
+      <div class="kpi" style="margin-bottom:10px;border-color:var(--gold);background:var(--gold-light);">
+        <div class="kpi-label" style="font-weight:800;color:var(--gold);">🥛 إجمالي المستلم من الحليب اليوم</div>
+        <div class="kpi-val num" style="color:var(--gold);font-size:18px;" id="homeMilkTodayTotal">0 كغ</div>
+        <div class="kpi-sub" id="homeMilkTodayDetails" style="text-align:right;direction:rtl;margin-top:4px;">لا توجد توريدات حليب اليوم</div>
+      </div>
+
+      <!-- ملخص الأرقام السريع -->
+      <div class="grid-3" style="margin-bottom:10px;">
         <div class="kpi">
           <div class="kpi-label">براد المعمل</div>
           <div class="kpi-val num" id="kpiFridgeCount">0</div>
@@ -356,6 +402,18 @@
           <div class="kpi-val num" id="kpiCar2Count">0</div>
           <div class="kpi-sub">حمولة حالية</div>
         </div>
+      </div>
+
+      <!-- 2. شو تم بالبراد -->
+      <div style="margin-bottom:10px;">
+        <div style="font-size:13px;font-weight:800;color:var(--primary);margin-bottom:4px;">❄️ شو تم بالبراد الآن:</div>
+        <div id="homeFridgeDetails" style="background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:8px 10px;"></div>
+      </div>
+
+      <!-- 3. شو تم بالسيارات -->
+      <div>
+        <div style="font-size:13px;font-weight:800;color:var(--usd);margin-bottom:4px;">🚚 شو تم بالسيارات الآن:</div>
+        <div id="homeCarsDetails" style="background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:8px 10px;"></div>
       </div>
     </div>
 
@@ -902,7 +960,7 @@
         <div><label>نسبة الشريك (2) % (إدخال يدوي)</label><input id="p2PctInput" type="number" min="0" max="100" step="0.5" onchange="updateP2Pct(this.value)" /></div>
         <div><label>نسبة الشريك (1) بالسمنة</label><input value="50%" disabled /></div>
       </div>
-      <div id="reportPeriodLabel" style="font-size:11px;color:var(--muted);margin-top:4px;"></div>
+      <div id="reportPeriodLabel" style="font-size:14px;font-weight:800;color:var(--primary);margin-top:6px;"></div>
     </div>
 
     <div class="card">
@@ -2267,7 +2325,7 @@ function openCustomerStatement(custName) {
       <div class="list-item">
         <div class="item-main">
           <div class="item-title num">${fmt(p.amount)} ${p.cur}</div>
-          <div class="item-sub num">${p.date} • أضيف إلى: <b>${destNameAr(p.dest)}</b></div>
+          <div class="item-sub num"><span class="date-txt">📅 ${p.date}</span> • أضيف إلى: <b>${destNameAr(p.dest)}</b></div>
         </div>
         <button class="btn btn-danger btn-sm" onclick="deletePayment(${p.id})">حذف</button>
       </div>`).join('') : '<div class="item-sub" style="margin-bottom:10px;">لم يدفع أي دفعة بعد</div>'}
@@ -2276,7 +2334,7 @@ function openCustomerStatement(custName) {
       <div class="list-item">
         <div class="item-main">
           <div class="item-title">${getProd(s.prodId).name}</div>
-          <div class="item-sub num">${s.date} • ${fmt(s.qty)} × ${fmt(s.price)} • ${s.pay === 'cash' ? 'نقدي' : 'آجل'}</div>
+          <div class="item-sub num"><span class="date-txt">📅 ${s.date}</span> • ${fmt(s.qty)} × ${fmt(s.price)} • ${s.pay === 'cash' ? 'نقدي' : 'آجل'}</div>
         </div>
         <div class="item-end num"><b>${fmt(s.total)} ${s.cur}</b></div>
       </div>`).join('') || '<div class="item-sub">لا توجد فواتير</div>'}
@@ -2505,7 +2563,23 @@ function shareDailySummaryWA() {
   const t = todayStr();
   const sSYP = DB.sales.filter(s => s.date === t && s.cur === 'SYP').reduce((a, b) => a + b.total, 0);
   const sUSD = DB.sales.filter(s => s.date === t && s.cur === 'USD').reduce((a, b) => a + b.total, 0);
-  openWA(`📊 ملخص معمل الألبان (${t})\nمبيعات الليرة: ${fmt(sSYP)} ل.س\nمبيعات الدولار: ${fmt(sUSD)} $`);
+  const milkKg = DB.milkIntakes.filter(m => m.date === t).reduce((a, b) => a + b.qty, 0);
+  let txt = `📊 التقرير اليومي - معمل الألبان (${t})\n`;
+  txt += `🥛 إجمالي الحليب المستلم اليوم: ${fmt(milkKg)} كغ\n`;
+  txt += `💵 مبيعات اليوم: ${fmt(sSYP)} ل.س | ${fmt(sUSD)} $\n`;
+  const fr = Object.entries(DB.fridge).filter(([, q]) => q > 0);
+  if (fr.length) {
+    txt += `\n❄️ المتبقي بالبراد:\n` + fr.map(([id, q]) => `- ${getProd(id).name}: ${fmt(q)} ${getProd(id).unit}`).join('\n');
+  }
+  const c1 = Object.entries(DB.cars.car1).filter(([, q]) => q > 0);
+  if (c1.length) {
+    txt += `\n🚚 المتبقي في ${DB.settings.car1Name}:\n` + c1.map(([id, q]) => `- ${getProd(id).name}: ${fmt(q)} ${getProd(id).unit}`).join('\n');
+  }
+  const c2 = Object.entries(DB.cars.car2).filter(([, q]) => q > 0);
+  if (c2.length) {
+    txt += `\n🚚 المتبقي في ${DB.settings.car2Name}:\n` + c2.map(([id, q]) => `- ${getProd(id).name}: ${fmt(q)} ${getProd(id).unit}`).join('\n');
+  }
+  openWA(txt);
 }
 function shareCarSettleWA() {
   const car = document.getElementById('activeCar').value;
@@ -2775,6 +2849,54 @@ function renderAll() {
   document.getElementById('kpiCar1Count').textContent = fmt(sumObj(DB.cars.car1));
   document.getElementById('kpiCar2Count').textContent = fmt(sumObj(DB.cars.car2));
 
+  // Home Daily Report: Milk received today
+  const todayMilkItems = DB.milkIntakes.filter(m => m.date === t);
+  document.getElementById('homeMilkTodayTotal').textContent = fmt(milkKg) + ' كغ';
+  if (todayMilkItems.length) {
+    const byMat = {};
+    todayMilkItems.forEach(m => {
+      const rn = getRaw(m.matId).name;
+      byMat[rn] = (byMat[rn] || 0) + m.qty;
+    });
+    document.getElementById('homeMilkTodayDetails').innerHTML = Object.entries(byMat)
+      .map(([name, q]) => `<span class="badge badge-gold" style="margin-left:4px;margin-top:2px;">${name}: <b class="num">${fmt(q)}</b> كغ</span>`)
+      .join('');
+  } else {
+    document.getElementById('homeMilkTodayDetails').textContent = 'لا توجد توريدات حليب مسجلة اليوم';
+  }
+
+  // Home Daily Report: What remains in Fridge
+  const fridgeEntries = Object.entries(DB.fridge).filter(([, q]) => q > 0);
+  document.getElementById('homeFridgeDetails').innerHTML = fridgeEntries.length
+    ? fridgeEntries.map(([id, q]) => `
+        <div class="list-item" style="padding:6px 0;">
+          <div class="item-main"><div class="item-title">${getProd(id).name}</div></div>
+          <div class="item-end num" style="font-size:15px;color:var(--primary);"><b>${fmt(q)}</b> ${getProd(id).unit}</div>
+        </div>`).join('')
+    : '<div class="item-sub">البراد فارغ حالياً</div>';
+
+  // Home Daily Report: What remains in Cars
+  const car1Entries = Object.entries(DB.cars.car1).filter(([, q]) => q > 0);
+  const car2Entries = Object.entries(DB.cars.car2).filter(([, q]) => q > 0);
+  let carsHtml = '';
+  if (car1Entries.length) {
+    carsHtml += `<div style="font-size:12px;font-weight:800;color:var(--muted);margin-bottom:2px;">${DB.settings.car1Name}:</div>`;
+    carsHtml += car1Entries.map(([id, q]) => `
+      <div class="list-item" style="padding:5px 0;">
+        <div class="item-main"><div class="item-title">${getProd(id).name}</div></div>
+        <div class="item-end num" style="font-size:15px;color:var(--usd);"><b>${fmt(q)}</b> ${getProd(id).unit}</div>
+      </div>`).join('');
+  }
+  if (car2Entries.length) {
+    carsHtml += `<div style="font-size:12px;font-weight:800;color:var(--muted);margin:${car1Entries.length ? '8px' : '0'} 0 2px;">${DB.settings.car2Name}:</div>`;
+    carsHtml += car2Entries.map(([id, q]) => `
+      <div class="list-item" style="padding:5px 0;">
+        <div class="item-main"><div class="item-title">${getProd(id).name}</div></div>
+        <div class="item-end num" style="font-size:15px;color:var(--usd);"><b>${fmt(q)}</b> ${getProd(id).unit}</div>
+      </div>`).join('');
+  }
+  document.getElementById('homeCarsDetails').innerHTML = carsHtml || '<div class="item-sub">لا توجد حمولة متبقية بالسيارات حالياً</div>';
+
   const shopBal = getShopBalance();
   document.getElementById('kpiShopSYP').textContent = fmt(shopBal.SYP);
   document.getElementById('kpiShopUSD').textContent = fmt(shopBal.USD);
@@ -2791,7 +2913,7 @@ function renderAll() {
     <div class="list-item">
       <div class="item-main">
         <div class="item-title">${m.supplier} • ${getRaw(m.matId).name}</div>
-        <div class="item-sub num">${m.date} • <b>${fmt(m.qty)} كغ</b> ${priceTxt}${m.note ? ' • ' + m.note : ''}</div>
+        <div class="item-sub num"><span class="date-txt">📅 ${m.date}</span> • <b>${fmt(m.qty)} كغ</b> ${priceTxt}${m.note ? ' • ' + m.note : ''}</div>
       </div>
       <div style="display:flex;gap:4px;flex-shrink:0;">
         <button class="btn btn-outline btn-sm" onclick="editMilkIntake(${m.id})">تعديل</button>
@@ -2804,7 +2926,7 @@ function renderAll() {
     <div class="list-item">
       <div class="item-main">
         <div class="item-title">${getProd(p.prodId).name}</div>
-        <div class="item-sub num">${p.date} • منتج: <b>${fmt(p.qty)}</b> ${getProd(p.prodId).unit}${p.milkUsed ? ' • حليب مستخدم: <b style="color:var(--gold);">' + fmt(p.milkUsed) + ' كغ</b>' : ''}${p.price ? ' • السعر: ' + fmt(p.price) + ' ' + (p.cur || 'SYP') : ''}${p.total ? ' (' + fmt(p.total) + ')' : ''}${p.note ? ' • ' + p.note : ''}</div>
+        <div class="item-sub num"><span class="date-txt">📅 ${p.date}</span> • منتج: <b>${fmt(p.qty)}</b> ${getProd(p.prodId).unit}${p.milkUsed ? ' • حليب مستخدم: <b style="color:var(--gold);">' + fmt(p.milkUsed) + ' كغ</b>' : ''}${p.price ? ' • السعر: ' + fmt(p.price) + ' ' + (p.cur || 'SYP') : ''}${p.total ? ' (' + fmt(p.total) + ')' : ''}${p.note ? ' • ' + p.note : ''}</div>
       </div>
       <div style="display:flex;gap:4px;flex-shrink:0;">
         <button class="btn btn-outline btn-sm" onclick="editProduction(${p.id})">تعديل</button>
@@ -2861,7 +2983,7 @@ function renderAll() {
     <div class="list-item">
       <div class="item-main">
         <div class="item-title">${s.customer} • ${getProd(s.prodId).name}</div>
-        <div class="item-sub num">${s.date} • ${chLabels[s.channel] || s.channel} • <b>${fmt(s.qty)}</b> ${getProd(s.prodId).unit} • ${fmt(s.total)} ${s.cur} (${s.pay === 'cash' ? 'نقدي' : (s.pay === 'credit' ? 'آجل' : '-')})</div>
+        <div class="item-sub num"><span class="date-txt">📅 ${s.date}</span> • ${chLabels[s.channel] || s.channel} • <b>${fmt(s.qty)}</b> ${getProd(s.prodId).unit} • ${fmt(s.total)} ${s.cur} (${s.pay === 'cash' ? 'نقدي' : (s.pay === 'credit' ? 'آجل' : '-')})</div>
       </div>
       <div style="display:flex;gap:4px;flex-shrink:0;">
         <button class="btn btn-outline btn-sm" onclick="editSale(${s.id})">تعديل</button>
@@ -2875,7 +2997,7 @@ function renderAll() {
     <div class="list-item">
       <div class="item-main">
         <div class="item-title">${s.customer} • ${getProd(s.prodId).name}</div>
-        <div class="item-sub num">${s.date} • <b>${fmt(s.qty)}</b> ${getProd(s.prodId).unit} × ${fmt(s.price)} = <b>${fmt(s.total)} ${s.cur}</b> (${s.pay === 'cash' ? 'نقدي' : 'آجل'})</div>
+        <div class="item-sub num"><span class="date-txt">📅 ${s.date}</span> • <b>${fmt(s.qty)}</b> ${getProd(s.prodId).unit} × ${fmt(s.price)} = <b>${fmt(s.total)} ${s.cur}</b> (${s.pay === 'cash' ? 'نقدي' : 'آجل'})</div>
       </div>
       <div style="display:flex;gap:4px;flex-shrink:0;">
         <button class="btn btn-outline btn-sm" onclick="editSale(${s.id})">تعديل</button>
@@ -2891,7 +3013,7 @@ function renderAll() {
     <div class="list-item">
       <div class="item-main">
         <div class="item-title">${getProd(s.prodId).name}</div>
-        <div class="item-sub num">${s.date} • من ${carLabel} • <b>${fmt(s.qty)}</b> ${getProd(s.prodId).unit} × ${fmt(s.price)} = <b>${fmt(s.total)} ${s.cur}</b></div>
+        <div class="item-sub num"><span class="date-txt">📅 ${s.date}</span> • من ${carLabel} • <b>${fmt(s.qty)}</b> ${getProd(s.prodId).unit} × ${fmt(s.price)} = <b>${fmt(s.total)} ${s.cur}</b></div>
       </div>
       <div style="display:flex;gap:4px;flex-shrink:0;">
         <button class="btn btn-outline btn-sm" onclick="editSale(${s.id})">تعديل</button>
@@ -2917,7 +3039,7 @@ function renderAll() {
   const carHands = DB.payments.filter(p => p.type === 'car_handover' && p.party === car).slice(0, 8);
   document.getElementById('carHandoverList').innerHTML = carHands.map(p => `
     <div class="list-item">
-      <div class="item-main"><div class="item-title">تسليم إلى ${destNameAr(p.dest)}</div><div class="item-sub num">${p.date}</div></div>
+      <div class="item-main"><div class="item-title">تسليم إلى ${destNameAr(p.dest)}</div><div class="item-sub num"><span class="date-txt">📅 ${p.date}</span></div></div>
       <div style="display:flex;align-items:center;gap:6px;"><b class="num">${fmt(p.amount)} ${p.cur}</b><button class="btn btn-danger btn-sm" onclick="deletePayment(${p.id})">حذف</button></div>
     </div>`).join('') || '<div class="item-sub">لا توجد تسليمات مسجلة</div>';
 
@@ -2945,12 +3067,12 @@ function renderAll() {
   // Shop recent payments with dates
   const shopPays = DB.payments.filter(p => p.type === 'shop').slice(0, 8);
   document.getElementById('shopPayList').innerHTML = shopPays.map(p => `
-    <div class="list-item"><div class="item-main"><div class="item-title">${p.note || 'دفعة من الدكان'}</div><div class="item-sub num">${p.date}</div></div>
+    <div class="list-item"><div class="item-main"><div class="item-title">${p.note || 'دفعة من الدكان'}</div><div class="item-sub num"><span class="date-txt">📅 ${p.date}</span></div></div>
     <div class="item-end num" style="color:var(--primary);"><b>${fmt(p.amount)} ${p.cur}</b></div></div>`).join('');
 
   // Withdrawals & Ledgers
   document.getElementById('broWithdrawList').innerHTML = DB.withdrawals.slice(0, 8).map(w => `
-    <div class="list-item"><div class="item-main"><div class="item-title">${DB.settings.brothers[w.broIdx]}</div><div class="item-sub">${w.date} • ${w.src === 'shop' ? 'من الدكان' : 'من المعمل'}</div></div>
+    <div class="list-item"><div class="item-main"><div class="item-title">${DB.settings.brothers[w.broIdx]}</div><div class="item-sub"><span class="date-txt">📅 ${w.date}</span> • ${w.src === 'shop' ? 'من الدكان' : 'من المعمل'}</div></div>
     <div class="item-end num"><b>${fmt(w.amount)} ${w.cur}</b></div></div>`).join('');
 
   // Suppliers Per-Tab Workspace
@@ -2991,7 +3113,7 @@ function renderAll() {
       <div class="list-item">
         <div class="item-main">
           <div class="item-title">${getRaw(m.matId).name} • <span class="num">${fmt(m.qty)} كغ</span></div>
-          <div class="item-sub num">${m.date} • ${pTxt}${m.note ? ' • ' + m.note : ''}</div>
+          <div class="item-sub num"><span class="date-txt">📅 ${m.date}</span> • ${pTxt}${m.note ? ' • ' + m.note : ''}</div>
         </div>
         <div style="display:flex;gap:4px;flex-shrink:0;">
           <button class="btn btn-outline btn-sm" onclick="editMilkIntake(${m.id})">تعديل</button>
@@ -3003,7 +3125,7 @@ function renderAll() {
     histHtml += `<div style="font-size:12px;font-weight:800;margin:12px 0 6px;color:var(--gold);">الدفعات المسدّدة له (${supPays.length})</div>`;
     histHtml += supPays.map(p => `
       <div class="list-item">
-        <div class="item-main"><div class="item-title num">${fmt(p.amount)} ${p.cur}</div><div class="item-sub num">${p.date}</div></div>
+        <div class="item-main"><div class="item-title num">${fmt(p.amount)} ${p.cur}</div><div class="item-sub num"><span class="date-txt">📅 ${p.date}</span></div></div>
         <button class="btn btn-danger btn-sm" onclick="deletePayment(${p.id})">حذف</button>
       </div>`).join('') || '<div class="item-sub">لا توجد دفعات مسدّدة بعد</div>';
 
@@ -3031,7 +3153,7 @@ function renderAll() {
 
   // Expenses & Employees
   document.getElementById('expList').innerHTML = DB.expenses.slice(0, 12).map(e => `
-    <div class="list-item"><div class="item-main"><div class="item-title">${e.desc}</div><div class="item-sub">${e.date} • ${e.cat}</div></div>
+    <div class="list-item"><div class="item-main"><div class="item-title">${e.desc}</div><div class="item-sub"><span class="date-txt">📅 ${e.date}</span> • ${e.cat}</div></div>
     <div class="item-end num" style="color:var(--danger);"><b>${fmt(e.amount)} ${e.cur}</b></div></div>`).join('') || '<div class="item-sub">لا توجد مصاريف</div>';
 
   document.getElementById('empList').innerHTML = DB.employees.map(e => `

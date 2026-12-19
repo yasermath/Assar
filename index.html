@@ -195,8 +195,10 @@
     }
     .list-item:last-child { border-bottom: none; padding-bottom: 0; }
     .item-main { min-width: 0; flex: 1; }
-    .item-title { font-size: 13px; font-weight: 700; }
-    .item-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .item-title { font-size: 15px; font-weight: 800; line-height: 1.35; }
+    .item-sub { font-size: 14px; font-weight: 600; color: var(--text); opacity: 0.9; margin-top: 4px; line-height: 1.5; }
+    .date-txt { font-size: 15px !important; font-weight: 800 !important; color: var(--primary) !important; direction: ltr; unicode-bidi: embed; display: inline-block; }
+    .btn-rev { background: var(--gold-light); color: var(--gold); border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent); }
     .item-end { text-align: left; flex-shrink: 0; }
 
     /* Bottom Nav */
@@ -601,8 +603,14 @@
       <div class="card">
         <div class="card-head"><div class="card-title">خصم لبن للتخثير / تالف المعمل</div></div>
         <div class="form-row">
-          <div><label>المنتج</label><select id="starterMat"></select></div>
-          <div><label>الكمية</label><input id="starterQty" type="number" step="0.1" placeholder="0" /></div>
+          <div><label>المنتج</label><select id="starterMat" onchange="updateStarterAvailHint()"></select></div>
+          <div>
+            <label>الكمية <span id="starterAvailHint" class="num" style="color:var(--primary);font-weight:800;"></span></label>
+            <div style="display:flex;gap:6px;">
+              <input id="starterQty" type="number" step="0.1" placeholder="0" />
+              <button type="button" class="btn btn-outline btn-sm" style="height:42px;white-space:nowrap;flex-shrink:0;" onclick="setStarterMax()">الحد الأقصى</button>
+            </div>
+          </div>
         </div>
         <div class="form-group">
           <label>السبب</label>
@@ -1705,6 +1713,73 @@ function shareActiveSupplierWA() {
   openWA(txt);
 }
 
+
+function reverseSale(saleId) {
+  const item = DB.sales.find(s => s.id === saleId);
+  if (!item) return;
+  const prodName = getProd(item.prodId).name;
+  if (!confirm(`عكس حركة "${prodName}" (${fmt(item.qty)}) للجهة "${item.customer}"؟\nسيتم تسجيل حركة عكسية وإرجاع الكمية للجرد.`)) return;
+  if (item.source === 'factory') {
+    DB.fridge[item.prodId] = (DB.fridge[item.prodId] || 0) + item.qty;
+    DB.sales.unshift({
+      id: Date.now(), date: todayStr(), source: 'factory', channel: 'return_fridge',
+      customer: 'عكس مبيع: ' + item.customer, prodId: item.prodId, qty: item.qty,
+      price: 0, total: 0, cur: item.cur || 'SYP', pay: 'none'
+    });
+  } else if (DB.cars[item.source]) {
+    DB.cars[item.source][item.prodId] = (DB.cars[item.source][item.prodId] || 0) + item.qty;
+    if (item.channel === 'return_fridge') {
+      DB.fridge[item.prodId] = Math.max(0, (DB.fridge[item.prodId] || 0) - item.qty);
+    }
+    DB.sales.unshift({
+      id: Date.now(), date: todayStr(), source: item.source, channel: 'return_fridge',
+      customer: 'عكس حركة: ' + item.customer, prodId: item.prodId, qty: item.qty,
+      price: 0, total: 0, cur: item.cur || 'SYP', pay: 'none'
+    });
+  }
+  saveDB();
+  toast('تم عكس الحركة وتحديث الجرد');
+  renderAll();
+}
+
+function reverseProduction(prodIdRec) {
+  const item = DB.productions.find(p => p.id === prodIdRec);
+  if (!item) return;
+  const prodName = getProd(item.prodId).name;
+  const absQ = Math.abs(item.qty);
+  if (item.qty > 0) {
+    const avail = DB.fridge[item.prodId] || 0;
+    if (item.creamDest !== 'ghee' && avail < absQ - 0.0001) {
+      return toast(`لا يمكن عكس الإنتاج لأن المتوفر بالبراد (${fmt(avail)}) أقل من الكمية (${fmt(absQ)})`);
+    }
+    if (!confirm(`عكس تصنيع "${prodName}" (${fmt(absQ)}) وخصمه من البراد؟`)) return;
+    if (item.creamDest !== 'ghee') DB.fridge[item.prodId] = Math.max(0, avail - absQ);
+    DB.productions.unshift({ id: Date.now(), date: todayStr(), prodId: item.prodId, qty: -absQ, creamDest: 'none', note: 'عكس تصنيع' });
+  } else {
+    if (!confirm(`عكس خصم/تخثير "${prodName}" (${fmt(absQ)}) وإعادته للبراد؟`)) return;
+    DB.fridge[item.prodId] = (DB.fridge[item.prodId] || 0) + absQ;
+    DB.productions.unshift({ id: Date.now(), date: todayStr(), prodId: item.prodId, qty: absQ, creamDest: 'none', note: 'عكس خصم/تخثير' });
+  }
+  saveDB();
+  toast('تم عكس الحركة بنجاح');
+  renderAll();
+}
+
+function reverseCarLoad(loadId) {
+  const item = DB.carLoads.find(l => l.id === loadId);
+  if (!item) return;
+  const availCar = DB.cars[item.car][item.prodId] || 0;
+  const toRev = Math.min(item.qty, availCar);
+  if (toRev <= 0) return toast('الكمية غير متوفرة حالياً بالسيارة لعكسها');
+  if (!confirm(`عكس تحميل "${getProd(item.prodId).name}" (${fmt(toRev)}) وإعادته لبراد المعمل؟`)) return;
+  DB.cars[item.car][item.prodId] = Math.max(0, availCar - toRev);
+  DB.fridge[item.prodId] = (DB.fridge[item.prodId] || 0) + toRev;
+  DB.carLoads.unshift({ id: Date.now(), date: todayStr(), car: item.car, prodId: item.prodId, qty: -toRev });
+  saveDB();
+  toast('تم عكس التحميل وإعادة الكمية للبراد');
+  renderAll();
+}
+
 function editMilkIntake(id) {
   const item = DB.milkIntakes.find(m => m.id === id);
   if (!item) return;
@@ -1813,12 +1888,30 @@ function deleteProduction(id) {
   renderAll();
 }
 
+function updateStarterAvailHint() {
+  const prodId = document.getElementById('starterMat')?.value;
+  const hint = document.getElementById('starterAvailHint');
+  if (!prodId || !hint) return;
+  const avail = DB.fridge[prodId] || 0;
+  hint.textContent = `(متوفر: ${fmt(avail)})`;
+}
+function setStarterMax() {
+  const prodId = document.getElementById('starterMat').value;
+  const avail = DB.fridge[prodId] || 0;
+  if (avail <= 0) return toast('لا توجد كمية متوفرة من هذا الصنف في البراد');
+  document.getElementById('starterQty').value = avail;
+}
 function deductFromFridge() {
   const prodId = document.getElementById('starterMat').value;
   const qty = parseFloat(document.getElementById('starterQty').value);
   const reason = document.getElementById('starterReason').value;
   if (!qty || qty <= 0) return toast('أدخل الكمية');
-  DB.fridge[prodId] = Math.max(0, (DB.fridge[prodId] || 0) - qty);
+  const avail = DB.fridge[prodId] || 0;
+  if (avail <= 0) return toast(`الصنف "${getProd(prodId).name}" غير موجود بالبراد (المتوفر: 0)`);
+  if (qty > avail + 0.0001) {
+    return toast(`لا يمكن خصم أكثر من المتوفر بالبراد! المتوفر: ${fmt(avail)} ${getProd(prodId).unit}`);
+  }
+  DB.fridge[prodId] = Math.max(0, avail - qty);
   const date = document.getElementById('starterDate').value || todayStr();
   DB.productions.unshift({ id: Date.now(), date, prodId, qty: -qty, creamDest: 'none', note: reason });
   saveDB();
@@ -2292,6 +2385,12 @@ function saveEditedRecord() {
     const item = DB.productions.find(p => p.id === id);
     if (!item) return;
     const wasNeg = item.qty < 0;
+    if (wasNeg) {
+      const availAfterRevert = (DB.fridge[newMat] || 0) + (item.prodId === newMat ? Math.abs(item.qty) : 0);
+      if (newQty > availAfterRevert + 0.0001) {
+        return toast(`لا يمكن خصم أكثر من المتوفر بالبراد! المتوفر: ${fmt(availAfterRevert)} ${getProd(newMat).unit}`);
+      }
+    }
     const signedNewQty = wasNeg ? -Math.abs(newQty) : Math.abs(newQty);
     // Revert old fridge impact
     if (item.creamDest !== 'ghee') {
@@ -2609,6 +2708,7 @@ function setReportPeriod(p, btn) {
   btn.parentElement.querySelectorAll('.subtab').forEach(b => b.classList.remove('active'));
   btn.classList.add('active');
   document.getElementById('customRangeRow').classList.toggle('hidden', p !== 'custom');
+  updateStarterAvailHint();
   renderReports();
 }
 function updateP2Pct(v) {
@@ -3105,8 +3205,9 @@ function renderAll() {
         <div class="item-title">${getProd(p.prodId).name}</div>
         <div class="item-sub num"><span class="date-txt">📅 ${p.date}</span> • منتج: <b>${fmt(p.qty)}</b> ${getProd(p.prodId).unit}${p.milkUsed ? ' • حليب مستخدم: <b style="color:var(--gold);">' + fmt(p.milkUsed) + ' كغ</b>' : ''}${p.price ? ' • السعر: ' + fmt(p.price) + ' ' + (p.cur || 'SYP') : ''}${p.total ? ' (' + fmt(p.total) + ')' : ''}${p.note ? ' • ' + p.note : ''}</div>
       </div>
-      <div style="display:flex;gap:4px;flex-shrink:0;">
+      <div style="display:flex;gap:4px;flex-shrink:0;flex-wrap:wrap;">
         <button class="btn btn-outline btn-sm" onclick="editProduction(${p.id})">تعديل</button>
+        <button class="btn btn-rev btn-sm" onclick="reverseProduction(${p.id})">عكس</button>
         <button class="btn btn-danger btn-sm" onclick="deleteProduction(${p.id})">حذف</button>
       </div>
     </div>`).join('') || '<div class="item-sub">لا يوجد إنتاج مسجل بعد</div>';
@@ -3146,8 +3247,9 @@ function renderAll() {
         <div class="item-title" style="font-size:15px;">${getProd(l.prodId).name}</div>
         <div class="item-sub num" style="font-size:15px;font-weight:800;color:var(--text);margin-top:4px;">📅 ${l.date} &nbsp;•&nbsp; العدد: <span style="font-size:18px;color:var(--primary);">${fmt(l.qty)}</span> ${getProd(l.prodId).unit}</div>
       </div>
-      <div style="display:flex;gap:4px;flex-shrink:0;">
+      <div style="display:flex;gap:4px;flex-shrink:0;flex-wrap:wrap;">
         <button class="btn btn-outline btn-sm" onclick="editCarLoad(${l.id})">تعديل</button>
+        <button class="btn btn-rev btn-sm" onclick="reverseCarLoad(${l.id})">عكس</button>
         <button class="btn btn-danger btn-sm" onclick="deleteCarLoad(${l.id})">حذف</button>
       </div>
     </div>`).join('') || '<div class="item-sub">لا توجد تحميلات مسجلة لهذه السيارة</div>';
@@ -3162,8 +3264,9 @@ function renderAll() {
         <div class="item-title">${s.customer} • ${getProd(s.prodId).name}</div>
         <div class="item-sub num"><span class="date-txt">📅 ${s.date}</span> • ${chLabels[s.channel] || s.channel} • <b>${fmt(s.qty)}</b> ${getProd(s.prodId).unit} • ${fmt(s.total)} ${s.cur} (${s.pay === 'cash' ? 'نقدي' : (s.pay === 'credit' ? 'آجل' : '-')})</div>
       </div>
-      <div style="display:flex;gap:4px;flex-shrink:0;">
+      <div style="display:flex;gap:4px;flex-shrink:0;flex-wrap:wrap;">
         <button class="btn btn-outline btn-sm" onclick="editSale(${s.id})">تعديل</button>
+        <button class="btn btn-rev btn-sm" onclick="reverseSale(${s.id})">عكس</button>
         <button class="btn btn-danger btn-sm" onclick="deleteSale(${s.id})">حذف</button>
       </div>
     </div>`).join('') || '<div class="item-sub">لا توجد توزيعات مسجلة</div>';
@@ -3189,8 +3292,9 @@ function renderAll() {
         <div class="item-title">${s.customer} • ${getProd(s.prodId).name}</div>
         <div class="item-sub num"><span class="date-txt">📅 ${s.date}</span> • <b>${fmt(s.qty)}</b> ${getProd(s.prodId).unit} × ${fmt(s.price)} = <b>${fmt(s.total)} ${s.cur}</b> (${s.pay === 'cash' ? 'نقدي' : 'آجل'})</div>
       </div>
-      <div style="display:flex;gap:4px;flex-shrink:0;">
+      <div style="display:flex;gap:4px;flex-shrink:0;flex-wrap:wrap;">
         <button class="btn btn-outline btn-sm" onclick="editSale(${s.id})">تعديل</button>
+        <button class="btn btn-rev btn-sm" onclick="reverseSale(${s.id})">عكس</button>
         <button class="btn btn-danger btn-sm" onclick="deleteSale(${s.id})">حذف</button>
       </div>
     </div>`).join('') || '<div class="item-sub">لا توجد مبيعات مباشرة من المعمل بعد</div>';
@@ -3205,8 +3309,9 @@ function renderAll() {
         <div class="item-title">${getProd(s.prodId).name}</div>
         <div class="item-sub num"><span class="date-txt">📅 ${s.date}</span> • من ${carLabel} • <b>${fmt(s.qty)}</b> ${getProd(s.prodId).unit} × ${fmt(s.price)} = <b>${fmt(s.total)} ${s.cur}</b></div>
       </div>
-      <div style="display:flex;gap:4px;flex-shrink:0;">
+      <div style="display:flex;gap:4px;flex-shrink:0;flex-wrap:wrap;">
         <button class="btn btn-outline btn-sm" onclick="editSale(${s.id})">تعديل</button>
+        <button class="btn btn-rev btn-sm" onclick="reverseSale(${s.id})">عكس</button>
         <button class="btn btn-danger btn-sm" onclick="deleteSale(${s.id})">حذف</button>
       </div>
     </div>`;

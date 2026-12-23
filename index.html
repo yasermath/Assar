@@ -360,7 +360,7 @@
     <div class="card" style="border-color:var(--gold);">
       <div class="card-head">
         <div class="card-title">📊 مؤشر مردود الحليب اليوم</div>
-        <span class="badge badge-syp num" id="todayBadge"></span>
+        <input type="date" id="homeReportDate" class="date-input" style="width:auto;height:34px;padding:0 8px;font-size:13px !important;border-color:var(--primary);background:var(--primary-light);color:var(--primary);" onchange="renderAll()" />
       </div>
       <div class="kpi" style="border-color:var(--gold);background:var(--gold-light);">
         <div class="kpi-val num" style="color:var(--gold);font-size:15px;" id="kpiYield">المستلم: 0 كغ | المنتج: 0 كغ</div>
@@ -2860,10 +2860,10 @@ function openWA(text) {
   window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank');
 }
 function shareDailySummaryWA() {
-  const t = todayStr();
+  const t = document.getElementById('homeReportDate')?.value || todayStr();
   const sSYP = DB.sales.filter(s => s.date === t && s.cur === 'SYP').reduce((a, b) => a + b.total, 0);
   const sUSD = DB.sales.filter(s => s.date === t && s.cur === 'USD').reduce((a, b) => a + b.total, 0);
-  const milkKg = DB.milkIntakes.filter(m => m.date === t).reduce((a, b) => a + b.qty, 0);
+  const milkKg = DB.milkIntakes.filter(m => m.date === viewDate).reduce((a, b) => a + b.qty, 0);
   let txt = `📊 التقرير اليومي - معمل الألبان (${t})\n`;
   txt += `🥛 إجمالي الحليب المستلم اليوم: ${fmt(milkKg)} كغ\n`;
   txt += `💵 مبيعات اليوم: ${fmt(sSYP)} ل.س | ${fmt(sUSD)} $\n`;
@@ -3130,7 +3130,9 @@ function renderReports() {
 function renderAll() {
   populateSelects();
   const t = todayStr();
-  document.getElementById('todayBadge').textContent = t;
+  const hrEl = document.getElementById('homeReportDate');
+  if (hrEl && !hrEl.value) hrEl.value = t;
+  const viewDate = (hrEl && hrEl.value) ? hrEl.value : t;
   document.getElementById('backupReminder').classList.toggle('hidden', DB.settings.lastBackupDate === t);
   document.getElementById('lblCar1Home').textContent = DB.settings.car1Name;
   document.getElementById('lblCar2Home').textContent = DB.settings.car2Name;
@@ -3143,8 +3145,8 @@ function renderAll() {
 
   // Milk Yield (Received Milk vs Produced Materials + Milk Used)
   const milkKg = DB.milkIntakes.filter(m => m.date === t).reduce((a, b) => a + b.qty, 0);
-  const prodKg = DB.productions.filter(p => p.date === t && p.qty > 0).reduce((a, b) => a + b.qty * (getProd(b.prodId).kg || 1), 0);
-  const milkUsedKg = DB.productions.filter(p => p.date === t && p.qty > 0).reduce((a, b) => a + (b.milkUsed || 0), 0);
+  const prodKg = DB.productions.filter(p => p.date === viewDate && p.qty > 0).reduce((a, b) => a + b.qty * (getProd(b.prodId).kg || 1), 0);
+  const milkUsedKg = DB.productions.filter(p => p.date === viewDate && p.qty > 0).reduce((a, b) => a + (b.milkUsed || 0), 0);
   const diffKg = milkKg - prodKg;
   const remMilkKg = Math.max(0, milkKg - (milkUsedKg > 0 ? milkUsedKg : prodKg));
   document.getElementById('kpiYield').textContent = `مستلم: ${fmt(milkKg)} كغ | منتج: ${fmt(prodKg)} كغ`;
@@ -3157,7 +3159,7 @@ function renderAll() {
   document.getElementById('kpiCar2Count').textContent = fmt(sumObj(DB.cars.car2));
 
   // Home Daily Report: Milk received today
-  const todayMilkItems = DB.milkIntakes.filter(m => m.date === t);
+  const todayMilkItems = DB.milkIntakes.filter(m => m.date === viewDate);
   document.getElementById('homeMilkTodayTotal').textContent = fmt(milkKg) + ' كغ';
   if (todayMilkItems.length) {
     const byMat = {};

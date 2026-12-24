@@ -444,7 +444,7 @@
       <button class="subtab active" onclick="switchSub('factory','milk',this)">استلام الحليب</button>
       <button class="subtab" onclick="switchSub('factory','suppliers',this)">ذمم الحلابة</button>
       <button class="subtab" onclick="switchSub('factory','prod',this)">التصنيع</button>
-      <button class="subtab" onclick="switchSub('factory','fridge',this)">البراد والتخثير</button>
+      <button class="subtab" onclick="switchSub('factory','fridge',this)">البراد</button>
       <button class="subtab" onclick="switchSub('factory','starter',this)">التخثير</button>
       <button class="subtab" onclick="switchSub('factory','trade',this)">شراء جاهز (تجارة)</button>
       <button class="subtab" onclick="switchSub('factory','direct',this)">مبيع المعمل</button>
@@ -693,7 +693,8 @@
         <button class="btn btn-primary" onclick="addDirectSale()">تسجيل مبيع من المعمل</button>
       </div>
       <div class="card">
-        <div class="card-head"><div class="card-title">سجل مبيعات المعمل المباشرة (تعديل / حذف)</div></div>
+        <div class="card-head"><div class="card-title">سجل مبيعات المعمل المباشرة (مفصول حسب الأيام)</div></div>
+        <div id="directSalesDateTabs" class="subtabs" style="margin-bottom:8px;"></div>
         <div id="directSalesList"></div>
       </div>
     </div>
@@ -797,7 +798,8 @@
         <button class="btn btn-primary" onclick="recordDistribution()">تسجيل التوزيع</button>
       </div>
       <div class="card">
-        <div class="card-head"><div class="card-title">سجل توزيعات هذه السيارة</div></div>
+        <div class="card-head"><div class="card-title">سجل توزيعات هذه السيارة (مفصول حسب الأيام)</div></div>
+        <div id="carDistDateTabs" class="subtabs" style="margin-bottom:8px;"></div>
         <div id="carDistList"></div>
       </div>
     </div>
@@ -889,8 +891,9 @@
 
       <div class="card">
         <div class="card-head">
-          <div class="card-title">البضاعة المنزّلة للدكان من السيارة</div>
+          <div class="card-title">البضاعة المنزّلة للدكان من السيارة (مفصولة حسب الأيام)</div>
         </div>
+        <div id="shopDelDateTabs" class="subtabs" style="margin-bottom:8px;"></div>
         <div id="shopDeliveriesList"></div>
       </div>
 
@@ -1332,6 +1335,9 @@ let reportPeriod = 'day';
 let selectedCarLoadDate = '';
 let selectedProdDate = '';
 let selectedStarterDate = '';
+let selectedCarDistDate = '';
+let selectedDirectSalesDate = '';
+let selectedShopDelDate = '';
 let selectedSupplier = '';
 let deferredPrompt = null;
 let lastBackTs = 0;
@@ -2287,6 +2293,18 @@ function selectProdDate(d) {
 }
 function selectStarterDate(d) {
   selectedStarterDate = d;
+  renderAll();
+}
+function selectCarDistDate(d) {
+  selectedCarDistDate = d;
+  renderAll();
+}
+function selectDirectSalesDate(d) {
+  selectedDirectSalesDate = d;
+  renderAll();
+}
+function selectShopDelDate(d) {
+  selectedShopDelDate = d;
   renderAll();
 }
 
@@ -3321,8 +3339,16 @@ function renderAll() {
 
   // Car Distributions with Edit/Delete
   const chLabels = { qarisheh: 'قريشة', fridge_ext: 'برادات', shop: 'الدكان', direct_car: 'مبيع سيارة', return_fridge: 'إرجاع للبراد', damaged: 'تالف' };
-  const carSalesToday = DB.sales.filter(s => s.date === t && s.source === car);
-  const carSalesRecent = DB.sales.filter(s => s.source === car).slice(0, 20);
+  const allCarSales = DB.sales.filter(s => s.source === car);
+  const carDistDates = [...new Set(allCarSales.map(s => s.date))].sort((a, b) => b.localeCompare(a));
+  if (!carDistDates.includes(selectedCarDistDate)) selectedCarDistDate = carDistDates[0] || '';
+  const carDistTabsEl = document.getElementById('carDistDateTabs');
+  if (carDistTabsEl) {
+    carDistTabsEl.innerHTML = carDistDates.map(d => `
+      <button class="subtab num ${d === selectedCarDistDate ? 'active' : ''}" style="font-size:14px;padding:8px 13px;" onclick="selectCarDistDate('${d}')">${d}</button>
+    `).join('');
+  }
+  const carSalesRecent = selectedCarDistDate ? allCarSales.filter(s => s.date === selectedCarDistDate) : [];
   document.getElementById('carDistList').innerHTML = carSalesRecent.map(s => `
     <div class="list-item">
       <div class="item-main">
@@ -3334,7 +3360,7 @@ function renderAll() {
         <button class="btn btn-rev btn-sm" onclick="reverseSale(${s.id})">عكس</button>
         <button class="btn btn-danger btn-sm" onclick="deleteSale(${s.id})">حذف</button>
       </div>
-    </div>`).join('') || '<div class="item-sub">لا توجد توزيعات مسجلة</div>';
+    </div>`).join('') || '<div class="item-sub">لا توجد توزيعات مسجلة لهذا اليوم</div>';
 
   // Trade Purchases List
   const tradeEl = document.getElementById('tradeList');
@@ -3349,8 +3375,17 @@ function renderAll() {
       </div>`).join('') || '<div class="item-sub">لا توجد مشتريات تجارية مسجلة بعد</div>';
   }
 
-  // Direct Factory Sales with Edit/Delete
-  const directSalesRecent = DB.sales.filter(s => s.source === 'factory').slice(0, 15);
+  // Direct Factory Sales grouped by Date Tabs
+  const allDirectSales = DB.sales.filter(s => s.source === 'factory');
+  const dirDates = [...new Set(allDirectSales.map(s => s.date))].sort((a, b) => b.localeCompare(a));
+  if (!dirDates.includes(selectedDirectSalesDate)) selectedDirectSalesDate = dirDates[0] || '';
+  const dirTabsEl = document.getElementById('directSalesDateTabs');
+  if (dirTabsEl) {
+    dirTabsEl.innerHTML = dirDates.map(d => `
+      <button class="subtab num ${d === selectedDirectSalesDate ? 'active' : ''}" style="font-size:14px;padding:8px 13px;" onclick="selectDirectSalesDate('${d}')">${d}</button>
+    `).join('');
+  }
+  const directSalesRecent = selectedDirectSalesDate ? allDirectSales.filter(s => s.date === selectedDirectSalesDate) : [];
   document.getElementById('directSalesList').innerHTML = directSalesRecent.map(s => `
     <div class="list-item">
       <div class="item-main">
@@ -3362,10 +3397,19 @@ function renderAll() {
         <button class="btn btn-rev btn-sm" onclick="reverseSale(${s.id})">عكس</button>
         <button class="btn btn-danger btn-sm" onclick="deleteSale(${s.id})">حذف</button>
       </div>
-    </div>`).join('') || '<div class="item-sub">لا توجد مبيعات مباشرة من المعمل بعد</div>';
+    </div>`).join('') || '<div class="item-sub">لا توجد مبيعات مباشرة من المعمل لهذا اليوم</div>';
 
-  // Shop Deliveries from Cars with Edit/Delete
-  const shopDeliveries = DB.sales.filter(s => s.channel === 'shop').slice(0, 25);
+  // Shop Deliveries from Cars grouped by Date Tabs
+  const allShopDeliveries = DB.sales.filter(s => s.channel === 'shop');
+  const shopDelDates = [...new Set(allShopDeliveries.map(s => s.date))].sort((a, b) => b.localeCompare(a));
+  if (!shopDelDates.includes(selectedShopDelDate)) selectedShopDelDate = shopDelDates[0] || '';
+  const shopDelTabsEl = document.getElementById('shopDelDateTabs');
+  if (shopDelTabsEl) {
+    shopDelTabsEl.innerHTML = shopDelDates.map(d => `
+      <button class="subtab num ${d === selectedShopDelDate ? 'active' : ''}" style="font-size:14px;padding:8px 13px;" onclick="selectShopDelDate('${d}')">${d}</button>
+    `).join('');
+  }
+  const shopDeliveries = selectedShopDelDate ? allShopDeliveries.filter(s => s.date === selectedShopDelDate) : [];
   document.getElementById('shopDeliveriesList').innerHTML = shopDeliveries.map(s => {
     const carLabel = s.source === 'car1' ? DB.settings.car1Name : (s.source === 'car2' ? DB.settings.car2Name : 'المعمل');
     return `

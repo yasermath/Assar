@@ -445,6 +445,7 @@
       <button class="subtab" onclick="switchSub('factory','suppliers',this)">ذمم الحلابة</button>
       <button class="subtab" onclick="switchSub('factory','prod',this)">التصنيع</button>
       <button class="subtab" onclick="switchSub('factory','fridge',this)">البراد والتخثير</button>
+      <button class="subtab" onclick="switchSub('factory','starter',this)">التخثير</button>
       <button class="subtab" onclick="switchSub('factory','trade',this)">شراء جاهز (تجارة)</button>
       <button class="subtab" onclick="switchSub('factory','direct',this)">مبيع المعمل</button>
       <button class="subtab" onclick="switchSub('factory','customers',this)">ذمم الزبائن</button>
@@ -594,7 +595,8 @@
         <button class="btn btn-primary" onclick="addProduction()">إضافة للإنتاج والبراد</button>
       </div>
       <div class="card">
-        <div class="card-head"><div class="card-title">سجل الإنتاج اليومي</div></div>
+        <div class="card-head"><div class="card-title">سجل الإنتاج اليومي (مفصول حسب الأيام)</div></div>
+        <div id="prodDateTabs" class="subtabs" style="margin-bottom:8px;"></div>
         <div id="prodList"></div>
       </div>
     </div>
@@ -622,6 +624,17 @@
       <div class="card">
         <div class="card-head"><div class="card-title">جرد براد المعمل الحالي</div></div>
         <div id="fridgeInvList"></div>
+      </div>
+    </div>
+
+    <div id="sub-factory-starter" class="hidden">
+      <div class="card" style="border-color:var(--gold);">
+        <div class="card-head">
+          <div class="card-title">🧫 سجل التخثير (المستخدم)</div>
+          <span class="badge badge-gold num" id="starterTotalBadge">0</span>
+        </div>
+        <div id="starterDateTabs" class="subtabs" style="margin-bottom:8px;"></div>
+        <div id="starterList"></div>
       </div>
     </div>
 
@@ -1317,6 +1330,8 @@ let navHistory = [{ tab: 'home', sub: null }];
 let ignoreNextPop = false;
 let reportPeriod = 'day';
 let selectedCarLoadDate = '';
+let selectedProdDate = '';
+let selectedStarterDate = '';
 let selectedSupplier = '';
 let deferredPrompt = null;
 let lastBackTs = 0;
@@ -2266,6 +2281,14 @@ function selectCarLoadDate(d) {
   selectedCarLoadDate = d;
   renderAll();
 }
+function selectProdDate(d) {
+  selectedProdDate = d;
+  renderAll();
+}
+function selectStarterDate(d) {
+  selectedStarterDate = d;
+  renderAll();
+}
 
 function editSale(saleId) {
   const item = DB.sales.find(s => s.id === saleId);
@@ -3201,7 +3224,17 @@ function renderAll() {
     </div>`;
   }).join('') || '<div class="item-sub">لا توجد توريدات بعد</div>';
 
-  document.getElementById('prodList').innerHTML = DB.productions.slice(0, 20).map(p => `
+  // Production grouped by Date Tabs
+  const prodDates = [...new Set(DB.productions.map(p => p.date))].sort((a, b) => b.localeCompare(a));
+  if (!prodDates.includes(selectedProdDate)) selectedProdDate = prodDates[0] || '';
+  const prodTabsEl = document.getElementById('prodDateTabs');
+  if (prodTabsEl) {
+    prodTabsEl.innerHTML = prodDates.map(d => `
+      <button class="subtab num ${d === selectedProdDate ? 'active' : ''}" style="font-size:14px;padding:8px 13px;" onclick="selectProdDate('${d}')">${d}</button>
+    `).join('');
+  }
+  const dayProds = selectedProdDate ? DB.productions.filter(p => p.date === selectedProdDate) : [];
+  document.getElementById('prodList').innerHTML = dayProds.map(p => `
     <div class="list-item">
       <div class="item-main">
         <div class="item-title">${getProd(p.prodId).name}</div>
@@ -3212,7 +3245,37 @@ function renderAll() {
         <button class="btn btn-rev btn-sm" onclick="reverseProduction(${p.id})">عكس</button>
         <button class="btn btn-danger btn-sm" onclick="deleteProduction(${p.id})">حذف</button>
       </div>
-    </div>`).join('') || '<div class="item-sub">لا يوجد إنتاج مسجل بعد</div>';
+    </div>`).join('') || '<div class="item-sub">لا يوجد إنتاج مسجل لهذا اليوم</div>';
+
+  // Dedicated Starter / التخثير Tab
+  const starterItems = DB.productions.filter(p => p.qty < 0 && (p.note || '').includes('تخثير'));
+  const starterDates = [...new Set(starterItems.map(p => p.date))].sort((a, b) => b.localeCompare(a));
+  if (!starterDates.includes(selectedStarterDate)) selectedStarterDate = starterDates[0] || '';
+  const stTabsEl = document.getElementById('starterDateTabs');
+  if (stTabsEl) {
+    stTabsEl.innerHTML = starterDates.map(d => `
+      <button class="subtab num ${d === selectedStarterDate ? 'active' : ''}" style="font-size:14px;padding:8px 13px;" onclick="selectStarterDate('${d}')">${d}</button>
+    `).join('');
+  }
+  const dayStarters = selectedStarterDate ? starterItems.filter(p => p.date === selectedStarterDate) : starterItems;
+  const sumStarterDay = dayStarters.reduce((acc, p) => acc + Math.abs(p.qty), 0);
+  const stBadge = document.getElementById('starterTotalBadge');
+  if (stBadge) stBadge.textContent = `مستخدم اليوم: ${fmt(sumStarterDay)}`;
+  const stListEl = document.getElementById('starterList');
+  if (stListEl) {
+    stListEl.innerHTML = dayStarters.map(p => `
+      <div class="list-item">
+        <div class="item-main">
+          <div class="item-title">${getProd(p.prodId).name}</div>
+          <div class="item-sub num"><span class="date-txt">📅 ${p.date}</span> • مستخدم للتخثير: <b>${fmt(Math.abs(p.qty))}</b> ${getProd(p.prodId).unit}</div>
+        </div>
+        <div style="display:flex;gap:4px;flex-shrink:0;flex-wrap:wrap;">
+          <button class="btn btn-outline btn-sm" onclick="editProduction(${p.id})">تعديل</button>
+          <button class="btn btn-rev btn-sm" onclick="reverseProduction(${p.id})">عكس</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteProduction(${p.id})">حذف</button>
+        </div>
+      </div>`).join('') || '<div class="item-sub">لا توجد حركات تخثير مسجلة بعد</div>';
+  }
 
   document.getElementById('fridgeInvList').innerHTML = Object.entries(DB.fridge).filter(([,q]) => q > 0).map(([id, q]) => `
     <div class="list-item"><div class="item-main"><div class="item-title">${getProd(id).name}</div></div><div class="item-end num"><b>${fmt(q)}</b> ${getProd(id).unit}</div></div>`).join('') || '<div class="item-sub">البراد فارغ حالياً</div>';

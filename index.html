@@ -476,7 +476,11 @@
         <button class="btn btn-primary" onclick="addMilkIntake()">حفظ كمية الحليب لحساب الحلّاب</button>
       </div>
       <div class="card">
-        <div class="card-head"><div class="card-title">آخر التوريدات</div></div>
+        <div class="card-head">
+          <div class="card-title">توريدات الحليب (مفصولة حسب الأيام)</div>
+          <span class="badge badge-gold num" id="milkDayTotalBadge">0 كغ</span>
+        </div>
+        <div id="milkDateTabs" class="subtabs" style="margin-bottom:8px;"></div>
         <div id="milkList"></div>
       </div>
     </div>
@@ -1355,6 +1359,7 @@ let selectedStarterDate = '';
 let selectedCarDistDate = '';
 let selectedDirectSalesDate = '';
 let selectedShopDelDate = '';
+let selectedMilkDate = '';
 let selectedSupplier = '';
 let deferredPrompt = null;
 let lastBackTs = 0;
@@ -1660,6 +1665,7 @@ function addMilkIntake() {
   const date = document.getElementById('milkDate').value || todayStr();
   DB.milkIntakes.unshift({ id: Date.now(), date, matId, supplier, qty, price: 0, total: 0, priced: false, cur: 'SYP', pay: 'credit', note });
   selectedSupplier = supplier;
+  selectedMilkDate = date;
   saveDB();
   document.getElementById('milkQty').value = '';
   document.getElementById('milkNote').value = '';
@@ -2333,6 +2339,10 @@ function selectDirectSalesDate(d) {
 }
 function selectShopDelDate(d) {
   selectedShopDelDate = d;
+  renderAll();
+}
+function selectMilkDate(d) {
+  selectedMilkDate = d;
   renderAll();
 }
 
@@ -3262,8 +3272,20 @@ function renderAll() {
   document.getElementById('shopBalSYP').textContent = fmt(shopBal.SYP);
   document.getElementById('shopBalUSD').textContent = fmt(shopBal.USD);
 
-  // Milk & Prod lists
-  document.getElementById('milkList').innerHTML = DB.milkIntakes.slice(0, 20).map(m => {
+  // Milk Intakes grouped by Date Tabs
+  const milkDates = [...new Set(DB.milkIntakes.map(m => m.date))].sort((a, b) => b.localeCompare(a));
+  if (!milkDates.includes(selectedMilkDate)) selectedMilkDate = milkDates[0] || '';
+  const milkTabsEl = document.getElementById('milkDateTabs');
+  if (milkTabsEl) {
+    milkTabsEl.innerHTML = milkDates.map(d => `
+      <button class="subtab num ${d === selectedMilkDate ? 'active' : ''}" style="font-size:14px;padding:8px 13px;" onclick="selectMilkDate('${d}')">${d}</button>
+    `).join('');
+  }
+  const dayMilkItems = selectedMilkDate ? DB.milkIntakes.filter(m => m.date === selectedMilkDate) : [];
+  const milkDayTotal = dayMilkItems.reduce((acc, m) => acc + (m.qty || 0), 0);
+  const milkDayBadge = document.getElementById('milkDayTotalBadge');
+  if (milkDayBadge) milkDayBadge.textContent = `مجموع اليوم: ${fmt(milkDayTotal)} كغ`;
+  document.getElementById('milkList').innerHTML = dayMilkItems.map(m => {
     const isUnpriced = (m.priced === false) || (!m.price || m.price <= 0);
     const priceTxt = isUnpriced
       ? `<span class="badge badge-gold">غير مسعّر</span>`
@@ -3279,7 +3301,7 @@ function renderAll() {
         <button class="btn btn-danger btn-sm" onclick="deleteMilkIntake(${m.id})">حذف</button>
       </div>
     </div>`;
-  }).join('') || '<div class="item-sub">لا توجد توريدات بعد</div>';
+  }).join('') || '<div class="item-sub">لا توجد توريدات لهذا اليوم</div>';
 
   // Production grouped by Date Tabs
   const prodDates = [...new Set(DB.productions.map(p => p.date))].sort((a, b) => b.localeCompare(a));
